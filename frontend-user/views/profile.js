@@ -11,7 +11,7 @@ Views.profile = function (container) {
   // อัปเดตเฉพาะป้ายแต้ม ไม่วาดหน้าใหม่ กันข้อความที่ลูกค้ากำลังพิมพ์หาย
   Router.refreshUser().then(function () {
     var chip = document.getElementById('profilePoints');
-    if (chip && State.user) { user = State.user; chip.textContent = pointsText_(); }
+    if (chip && State.user) { user = State.user; chip.textContent = pointsText_(); loadTotalSpend_(); }
   });
 
   function render() {
@@ -75,6 +75,8 @@ Views.profile = function (container) {
 
   /** สรุปยอดใช้จ่ายรวมของลูกค้าคนนี้ (ไม่นับออเดอร์ที่ยกเลิก) จากประวัติการสั่งซื้อทั้งหมด */
   function loadTotalSpend_() {
+    // backend ส่งยอดรวมมาให้พร้อม Tier แล้ว ใช้ค่าเดียวกันเพื่อให้ตรงกัน
+    if (user.total_spend !== undefined) { document.getElementById('totalSpendVal').textContent = UI.money(user.total_spend); return; }
     Api.call('order.list', { page_size: 1000 }).then(function (data) {
       var el = document.getElementById('totalSpendVal');
       if (!el) return; // ผู้ใช้เปลี่ยนหน้าไปแล้วก่อนตอบกลับ

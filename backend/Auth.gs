@@ -159,13 +159,15 @@ function loginOrSignup_(phone) {
 }
 
 function publicUser_(user) {
+  var spend = spendByUser_()[user.user_id] || 0;
   return {
     user_id: user.user_id,
     phone: normalizePhone_(user.phone),
     name: user.name,
     role: user.role,
     points: numFrom(user.points),
-    tier: tierOf_(user),
+    tier: tierOf_(user, spend),
+    total_spend: spend,
     default_address: user.default_address,
     department: user.department || '',
     avatar_url: user.avatar_url || '',

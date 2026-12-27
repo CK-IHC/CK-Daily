@@ -26,9 +26,9 @@ function assertLoyaltySettings_(current, changes) {
     var rate = String(changes.points_per_baht).trim();
     if (rate === '' || !(Number(rate) >= 0)) throw new ApiError('E_INVALID_PAYLOAD', 'อัตราแต้มต่อบาทต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป', 'points_per_baht');
   }
-  if (changes.tier_silver_min !== undefined || changes.tier_gold_min !== undefined) {
-    var silver = Number(pick('tier_silver_min', 500)), gold = Number(pick('tier_gold_min', 2000));
-    if (!(silver >= 1) || !(gold > silver)) throw new ApiError('E_INVALID_PAYLOAD', 'เกณฑ์ Tier ไม่ถูกต้อง: Silver ต้องตั้งแต่ 1 แต้ม และ Gold ต้องมากกว่า Silver', 'tier_gold_min');
+  if (changes.tier_silver_spend !== undefined || changes.tier_gold_spend !== undefined) {
+    var silver = Number(pick('tier_silver_spend', 5000)), gold = Number(pick('tier_gold_spend', 10000));
+    if (!(silver >= 1) || !(gold > silver)) throw new ApiError('E_INVALID_PAYLOAD', 'เกณฑ์ Tier ไม่ถูกต้อง: Silver ต้องตั้งแต่ 1 บาท และ Gold ต้องมากกว่า Silver', 'tier_gold_spend');
   }
 }
 

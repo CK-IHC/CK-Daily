@@ -5,20 +5,38 @@
 var TIERS_ = ['bronze', 'silver', 'gold'];
 
 /** ===================== Tier / แต้ม ===================== */
-/** แต้มขั้นต่ำของแต่ละ Tier (แก้ได้จากหน้าผู้ใช้งาน/ตั้งค่า) */
+/** เกณฑ์ Tier จากยอดใช้จ่ายรวม (บาท) — ต้อง "มากกว่า" เกณฑ์ถึงจะได้ Tier นั้น (แก้ได้จากหน้าผู้ใช้งาน/ตั้งค่า) */
 function tierRules_() {
   return {
-    silver: Number(getSetting('tier_silver_min', '')) || 500,
-    gold: Number(getSetting('tier_gold_min', '')) || 2000
+    silver: Number(getSetting('tier_silver_spend', '')) || 5000,
+    gold: Number(getSetting('tier_gold_spend', '')) || 10000
   };
 }
 
-/** Tier ที่ใช้จริง: tier_mode = manual ใช้ค่าที่แอดมินล็อกไว้ นอกนั้นคำนวณจากแต้มปัจจุบันเสมอ (เปลี่ยนเกณฑ์แล้วมีผลทันทีทุกคน) */
-function tierOf_(u, rules) {
+/** ยอดใช้จ่ายรวมต่อผู้ใช้ {user_id: บาท} — รวมออเดอร์เก่าที่ย้ายไป Orders_Archive แล้ว ไม่นับที่ยกเลิก/คืนเงิน */
+var SPEND_CACHE_SEC_ = 120;
+function computeSpendByUser_() {
+  var out = {};
+  ['Orders', 'Orders_Archive'].forEach(function (sheet) {
+    findAll(sheet, function (o) { return o.status !== 'cancelled' && o.payment_status !== 'refunded'; }).forEach(function (o) {
+      out[o.user_id] = round2((out[o.user_id] || 0) + numFrom(o.grand_total));
+    });
+  });
+  try { CacheService.getScriptCache().put('spend_by_user', JSON.stringify(out), SPEND_CACHE_SEC_); } catch (e) { /* ใหญ่เกิน cache limit ก็ข้ามได้ */ }
+  return out;
+}
+
+/** แบบมี cache สั้นๆ สำหรับจุดที่ถูกเรียกบ่อย (ลูกค้าเปิดแอป/login) กันอ่านชีตออเดอร์ทั้งหมดทุกครั้ง */
+function spendByUser_() {
+  var cached = CacheService.getScriptCache().get('spend_by_user');
+  return cached ? JSON.parse(cached) : computeSpendByUser_();
+}
+
+/** Tier ที่ใช้จริง: tier_mode = manual ใช้ค่าที่แอดมินล็อกไว้ นอกนั้นคำนวณจากยอดใช้จ่ายรวมเสมอ (เปลี่ยนเกณฑ์แล้วมีผลทันทีทุกคน) */
+function tierOf_(u, spend, rules) {
   if (u.tier_mode === 'manual' && TIERS_.indexOf(u.tier) > -1) return u.tier;
   rules = rules || tierRules_();
-  var points = numFrom(u.points);
-  return points >= rules.gold ? 'gold' : (points >= rules.silver ? 'silver' : 'bronze');
+  return spend > rules.gold ? 'gold' : (spend > rules.silver ? 'silver' : 'bronze');
 }
 
 /**
@@ -33,7 +51,6 @@ function changeUserPoints_(userId, compute, extra) {
     if (!user) return null;
     var patch = extra || {};
     patch.points = compute(numFrom(user.points));
-    patch.tier = tierOf_({ points: patch.points, tier: patch.tier || user.tier, tier_mode: patch.tier_mode || user.tier_mode });
     return { before: user, after: updateRowAt('Users', user.__row, patch) };
   } finally {
     lock.releaseLock();
@@ -111,10 +128,11 @@ function adminUsersRestore(payload, token) {
   return ok(publicUserAdmin_(updated), 'กู้คืนบัญชีแล้ว');
 }
 
-function publicUserAdmin_(u, rules) {
+function publicUserAdmin_(u, spendMap, rules) {
+  var spend = (spendMap || spendByUser_())[u.user_id] || 0;
   return {
     user_id: u.user_id, phone: normalizePhone_(u.phone), name: u.name, role: u.role, points: numFrom(u.points),
-    tier: tierOf_(u, rules), tier_mode: u.tier_mode === 'manual' ? 'manual' : 'auto', is_deleted: boolFrom(u.is_deleted), signup_blocked: isSignupBlocked_(u),
+    tier: tierOf_(u, spend, rules), total_spend: spend, tier_mode: u.tier_mode === 'manual' ? 'manual' : 'auto', is_deleted: boolFrom(u.is_deleted), signup_blocked: isSignupBlocked_(u),
     default_address: u.default_address, department: u.department || '', status: u.status, last_login_at: u.last_login_at,
     created_at: u.created_at
   };
@@ -134,18 +152,9 @@ function adminUsersList(payload, token) {
     return true;
   }, true).sort(function (a, b) { return toDate(b.created_at) - toDate(a.created_at); });
 
-  // สรุปยอดใช้จ่ายรวมของลูกค้าแต่ละคน (ไม่นับออเดอร์ที่ยกเลิก) — join จาก Orders ครั้งเดียวแทนวนคิวรีทีละคน
-  var spendByUser_ = {};
-  findAll('Orders', function (o) { return o.status !== 'cancelled'; }).forEach(function (o) {
-    spendByUser_[o.user_id] = (spendByUser_[o.user_id] || 0) + numFrom(o.grand_total);
-  });
-
-  var rules = tierRules_();
-  return ok(rows.map(function (u) {
-    var d = publicUserAdmin_(u, rules);
-    d.total_spend = round2(spendByUser_[u.user_id] || 0);
-    return d;
-  }));
+  // อ่านออเดอร์ครั้งเดียวแล้วใช้ร่วมกันทุกแถว (คำนวณสดเสมอในหน้าแอดมิน)
+  var spendMap = computeSpendByUser_(), rules = tierRules_();
+  return ok(rows.map(function (u) { return publicUserAdmin_(u, spendMap, rules); }));
 }
 
 /** เพิ่มผู้ใช้โดยตรงจากหน้า admin (เช่น ให้สิทธิ์ staff ล่วงหน้าก่อนเจ้าตัว login เอง) */

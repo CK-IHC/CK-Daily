@@ -65,14 +65,15 @@ Views.users = function (container) {
     var m = UI.modal(closeBtn_() +
       '<h3>แต้ม / Tier — ' + UI.escapeHtml(u.name || u.phone) + '</h3>' +
       '<div class="kpi-grid" style="margin-bottom:14px"><div class="kpi-card"><div class="label">แต้มปัจจุบัน</div><div class="value">' + u.points + '</div></div>' +
+        '<div class="kpi-card"><div class="label">ยอดใช้จ่ายรวม</div><div class="value">' + UI.money(u.total_spend || 0) + '</div></div>' +
         '<div class="kpi-card"><div class="label">Tier ปัจจุบัน</div><div class="value">' + (TIER_LABEL_[u.tier] || u.tier) + '</div></div></div>' +
       '<div class="form-row"><div class="form-group"><label>ปรับแต้ม</label><select id="lOp" class="form-control">' +
         '<option value="">ไม่เปลี่ยน</option><option value="add">เพิ่ม</option><option value="deduct">หัก</option><option value="set">กำหนดเป็น</option></select></div>' +
       '<div class="form-group"><label>จำนวนแต้ม</label><input id="lValue" type="number" min="0" step="1" class="form-control" disabled></div></div>' +
       '<div class="form-group"><label>Tier</label><select id="lTier" class="form-control">' +
-        '<option value="auto">อัตโนมัติ (ตามแต้มสะสม)</option>' +
+        '<option value="auto">อัตโนมัติ (ตามยอดใช้จ่ายรวม)</option>' +
         ['bronze', 'silver', 'gold'].map(function (t) { return '<option value="' + t + '">ล็อกเป็น ' + TIER_LABEL_[t] + '</option>'; }).join('') + '</select>' +
-        '<div style="font-size:11px;color:var(--text-muted);margin-top:4px">ถ้าล็อกไว้ Tier จะไม่เปลี่ยนตามแต้ม จนกว่าจะเลือกอัตโนมัติอีกครั้ง</div></div>' +
+        '<div style="font-size:11px;color:var(--text-muted);margin-top:4px">ถ้าล็อกไว้ Tier จะไม่เปลี่ยนตามยอดใช้จ่าย จนกว่าจะเลือกอัตโนมัติอีกครั้ง</div></div>' +
       '<div class="form-group"><label>เหตุผล (ถ้ามี)</label><input id="lReason" class="form-control" maxlength="200" placeholder="เช่น แลกของรางวัล, ชดเชยออเดอร์ผิด"></div>' +
       '<button id="lSubmit" class="btn btn-primary" style="width:100%">บันทึก</button>');
     var opEl = m.querySelector('#lOp'), valEl = m.querySelector('#lValue'), tierEl = m.querySelector('#lTier');
@@ -97,15 +98,15 @@ Views.users = function (container) {
     Api.call('admin.settings.get').then(function (s) {
       var m = UI.modal(closeBtn_() + '<h3>เกณฑ์ Tier และแต้มสะสม</h3>' +
         '<div class="form-group"><label>แต้มที่ได้ต่อยอดซื้อ 1 บาท (0.01 = ทุก 100 บาทได้ 1 แต้ม)</label><input id="sRate" type="number" min="0" step="0.001" class="form-control" value="' + UI.escapeHtml(s.points_per_baht || '0.01') + '"></div>' +
-        '<div class="form-row"><div class="form-group"><label>🥈 Silver ตั้งแต่ (แต้ม)</label><input id="sSilver" type="number" min="1" class="form-control" value="' + UI.escapeHtml(s.tier_silver_min || '500') + '"></div>' +
-        '<div class="form-group"><label>🥇 Gold ตั้งแต่ (แต้ม)</label><input id="sGold" type="number" min="1" class="form-control" value="' + UI.escapeHtml(s.tier_gold_min || '2000') + '"></div></div>' +
-        '<div style="font-size:12px;color:var(--text-muted);margin-bottom:12px">เกณฑ์ใหม่มีผลกับทุกคนทันที ยกเว้นคนที่ล็อก Tier ไว้</div>' +
+        '<div class="form-row"><div class="form-group"><label>🥈 Silver: ยอดใช้จ่ายมากกว่า (บาท)</label><input id="sSilver" type="number" min="1" class="form-control" value="' + UI.escapeHtml(s.tier_silver_spend || '5000') + '"></div>' +
+        '<div class="form-group"><label>🥇 Gold: ยอดใช้จ่ายมากกว่า (บาท)</label><input id="sGold" type="number" min="1" class="form-control" value="' + UI.escapeHtml(s.tier_gold_spend || '10000') + '"></div></div>' +
+        '<div style="font-size:12px;color:var(--text-muted);margin-bottom:12px">ไม่ถึงเกณฑ์ Silver = 🥉 Bronze — เกณฑ์ใหม่มีผลกับทุกคนทันที ยกเว้นคนที่ล็อก Tier ไว้</div>' +
         '<button id="sSubmit" class="btn btn-primary" style="width:100%">บันทึก</button>');
       m.querySelector('#sSubmit').onclick = function () {
         var silver = Number(m.querySelector('#sSilver').value), gold = Number(m.querySelector('#sGold').value), rate = m.querySelector('#sRate').value;
-        if (!(silver >= 1) || !(gold > silver)) { UI.toast('Gold ต้องมากกว่า Silver และ Silver ต้องตั้งแต่ 1 แต้ม', 'error'); return; }
+        if (!(silver >= 1) || !(gold > silver)) { UI.toast('Gold ต้องมากกว่า Silver และ Silver ต้องตั้งแต่ 1 บาท', 'error'); return; }
         if (rate === '' || !(Number(rate) >= 0)) { UI.toast('อัตราแต้มต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป', 'error'); return; }
-        submitModal_(m, this, 'admin.settings.update', { settings: { points_per_baht: rate, tier_silver_min: String(silver), tier_gold_min: String(gold) } }, function () { UI.toast('บันทึกเกณฑ์แล้ว', 'success'); });
+        submitModal_(m, this, 'admin.settings.update', { settings: { points_per_baht: rate, tier_silver_spend: String(silver), tier_gold_spend: String(gold) } }, function () { UI.toast('บันทึกเกณฑ์แล้ว', 'success'); });
       };
     }).catch(function (err) { UI.toast(err.message, 'error'); });
   }
