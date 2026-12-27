@@ -56,7 +56,7 @@ img { max-width: 100%; display: block; }
 
 /* แบนเนอร์สไลด์ใหญ่บนสุดของหน้าแรก — เต็มความกว้าง อัตราส่วน 2:1 (แนะนำรูป 1200x600) เลื่อนสไลด์อัตโนมัติ */
 .banner-slider { position: relative; width: 100%; aspect-ratio: 2 / 1; overflow: hidden; background: var(--surface); }
-.banner-track { display: flex; width: 100%; height: 100%; transition: transform .45s ease; }
+.banner-track { display: flex; width: 100%; height: 100%; transition: transform .7s ease; }
 .banner-slide { flex: 0 0 100%; width: 100%; height: 100%; }
 .banner-slide.clickable { cursor: pointer; }
 .banner-slide img { display: block; width: 100%; height: 100%; object-fit: cover; }

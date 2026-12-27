@@ -65,7 +65,7 @@ Views.home = function (container) {
     window.open(link, '_blank', 'noopener');
   }
 
-  var BANNER_INTERVAL_MS_ = 4000;
+  var BANNER_INTERVAL_MS_ = 6000;
   function renderBannerSlider(list) {
     var el = document.getElementById('bannerSlider');
     if (!el) return; // ผู้ใช้เปลี่ยนหน้าไปแล้วก่อนตอบกลับ
