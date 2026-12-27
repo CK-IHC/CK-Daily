@@ -3,6 +3,7 @@
  * รอบ/ประเภทรับสินค้าถูกตัดออกจากหน้านี้ตามคำขอเดิม:
  * - รอบ: ใช้รอบที่เลือกไว้จากหน้า Home อัตโนมัติ (auto-pick รอบแรกที่เปิดอยู่ถ้ายังไม่เคยเลือก)
  * - ประเภทรับสินค้า: fix เป็น "delivery" เสมอ (ส่งตามสถานที่จัดส่งของรอบ)
+ * - วันรับสินค้า: แสดงให้เลือกเฉพาะรอบแบบหลายวัน (round.pickup_dates) — รอบแบบเดิมไม่มีช่องนี้
  * - วิธีชำระเงิน: fix เป็น "transfer" เสมอ — หลังสั่งซื้อจะพาไปหน้าชำระเงิน (#/payment) ให้สแกน QR/แนบหลักฐานการโอน
  */
 var CART_ORDER_TYPE_ = 'delivery';
@@ -10,6 +11,7 @@ var CART_PAYMENT_METHOD_ = 'transfer';
 
 Views.cart = function (container) {
   var validated = null, validating = false, submitting = false;
+  var currentRound = null;
 
   render();
   ensureRound();
@@ -26,6 +28,7 @@ Views.cart = function (container) {
       '<div class="container">' +
         '<h2 style="margin:8px 0 4px">ตะกร้าของฉัน</h2>' +
         '<div id="itemsList"></div>' +
+        '<div id="pickupBox"></div>' +
         '<div class="section-title">คูปองส่วนลด</div>' +
         '<div style="display:flex;gap:8px"><input id="couponInput" class="form-control" placeholder="รหัสคูปอง"><button id="applyCouponBtn" class="btn btn-outline btn-sm">ใช้</button></div>' +
         '<div class="section-title">หมายเหตุถึงร้าน (ถ้ามี)</div>' +
@@ -37,6 +40,7 @@ Views.cart = function (container) {
       '</div>';
 
     renderItems();
+    renderPickup();
     document.getElementById('applyCouponBtn').onclick = function () {
       State.couponCode = document.getElementById('couponInput').value.trim();
       scheduleValidate();
@@ -47,6 +51,41 @@ Views.cart = function (container) {
 
     // ตรวจสต็อกทันทีตอนเปิดหน้า (ไม่หน่วง 400ms เหมือนตอนแก้ไขตะกร้า) กันช่วงเวลาสั้นๆ ที่ยังกด + ได้ก่อนรู้ว่าของหมด
     doValidate();
+  }
+
+  function isMultiDayRound_() { return !!(currentRound && currentRound.pickup_from && currentRound.pickup_to); }
+
+  /** อัปเดตรอบปัจจุบันจากเซิร์ฟเวอร์ — วาดช่องวันรับใหม่เฉพาะตอนตัวเลือกเปลี่ยนจริง กันรายการที่ลูกค้ากำลังเปิดเลือกอยู่ปิดเอง */
+  function setRound(round) {
+    if (!round || round.round_id !== State.roundId) return;
+    var key = function (r) { return r ? r.round_id + '|' + r.pickup_from + '|' + (r.pickup_dates || []).join() : ''; };
+    var changed = key(round) !== key(currentRound);
+    currentRound = round;
+    if (changed) renderPickup();
+  }
+
+  function renderPickup() {
+    if (!isMultiDayRound_()) { UI.setHtml('pickupBox', ''); return; }
+    var dates = currentRound.pickup_dates || [];
+    if (dates.indexOf(State.pickupDate) === -1) State.pickupDate = dates.length === 1 ? dates[0] : '';
+    if (!UI.setHtml('pickupBox',
+      '<div class="section-title"><label for="pickupSelect">วันรับสินค้า <span style="color:var(--danger)">*</span></label></div>' +
+      '<select id="pickupSelect" class="form-control"><option value="">— เลือกวันรับสินค้า —</option>' +
+        dates.map(function (d) { return '<option value="' + d + '"' + (d === State.pickupDate ? ' selected' : '') + '>' + UI.fmtDate(d) + '</option>'; }).join('') +
+      '</select>' +
+      '<div style="font-size:12px;color:var(--text-muted);margin-top:4px">' + (dates.length
+        ? 'รอบนี้เปิดให้รับสินค้า ' + UI.fmtDateRange(dates[0], dates[dates.length - 1])
+        : 'เลยช่วงวันรับสินค้าของรอบนี้แล้ว') + '</div>')) return;
+    document.getElementById('pickupSelect').onchange = function (e) { State.pickupDate = e.target.value; };
+  }
+
+  /** รอบแบบหลายวันแต่ยังไม่ได้เลือกวันรับ → แจ้งเตือนและพาไปที่ช่องเลือกวัน คืน true ถ้าต้องหยุดสั่งซื้อ */
+  function blockedByPickupDate_() {
+    if (!isMultiDayRound_() || State.pickupDate) return false;
+    UI.toast('กรุณาเลือกวันรับสินค้า', 'error');
+    var sel = document.getElementById('pickupSelect');
+    if (sel) { sel.scrollIntoView({ block: 'center' }); sel.focus(); }
+    return true;
   }
 
   /** หา issue เรื่องสต็อกของสินค้านี้จากผล cart.validate ล่าสุด (ถ้ามี) — ใช้แสดง "สินค้าหมด" ที่รายการแทน banner แจ้งเตือนแยก */
@@ -103,6 +142,7 @@ Views.cart = function (container) {
         State.roundId = open ? open.round_id : (rounds[0] ? rounds[0].round_id : null);
         scheduleValidate();
       }
+      setRound(rounds.find(function (r) { return r.round_id === State.roundId; }));
     }).catch(function () {});
   }
 
@@ -140,6 +180,7 @@ Views.cart = function (container) {
     }).then(function (data) {
       validating = false;
       validated = data;
+      setRound(data.round);
       renderSummary();
       renderIssues();
       renderItems(); // อัปเดตรายการให้แสดง "สินค้าหมด" แบบ dim ที่ตัวสินค้าโดยตรงแทน banner แจ้งเตือนเรื่องสต็อก
@@ -175,6 +216,7 @@ Views.cart = function (container) {
     if (submitting) return;
     if (!State.roundId) { UI.toast('ยังไม่มีรอบเปิดรับออเดอร์ในขณะนี้', 'error'); return; }
     if (hasBlockingStockIssue_()) { UI.toast('มีสินค้าหมดในตะกร้า กรุณาลบออกก่อนสั่งซื้อ', 'error'); return; }
+    if (blockedByPickupDate_()) return;
     submitting = true;
     var btn = document.getElementById('submitBtn');
     btn.disabled = true; btn.textContent = 'กำลังตรวจสอบ...';
@@ -183,6 +225,8 @@ Views.cart = function (container) {
       items: State.cart.map(function (i) { return { product_id: i.product_id, qty: i.qty, options: i.options, note: i.note }; }),
       round_id: State.roundId, order_type: CART_ORDER_TYPE_, coupon_code: State.couponCode
     }).then(function (data) {
+      setRound(data.round); // แอดมินอาจแก้ช่วงวันรับระหว่างที่ลูกค้าเปิดตะกร้าค้างไว้
+      if (blockedByPickupDate_()) { submitting = false; updateSubmitBtnState_(); return null; }
       if (data.has_changes) {
         validated = data; renderSummary(); renderIssues(); renderItems();
         UI.toast('ตะกร้ามีการเปลี่ยนแปลง กรุณาตรวจสอบแล้วกดยืนยันอีกครั้ง', 'error');
@@ -194,6 +238,7 @@ Views.cart = function (container) {
         items: State.cart.map(function (i) { return { product_id: i.product_id, qty: i.qty, options: i.options, note: i.note }; }),
         round_id: State.roundId, order_type: CART_ORDER_TYPE_,
         coupon_code: State.couponCode, payment_method: CART_PAYMENT_METHOD_, delivery_note: State.deliveryNote,
+        pickup_date: isMultiDayRound_() ? State.pickupDate : '',
         client_order_id: State.getPendingOrderId() // กันสั่งซื้อซ้ำถ้าเน็ตช้า/timeout แล้วต้องกดใหม่ — เคลียร์ทิ้งตอนสำเร็จด้านล่าง
       });
     }).then(function (order) {
@@ -201,6 +246,7 @@ Views.cart = function (container) {
       State.clearCart();
       State.clearPendingOrderId();
       State.deliveryNote = '';
+      State.pickupDate = '';
       UI.toast('สั่งซื้อสำเร็จ!', 'success');
       location.hash = '#/payment/' + order.order_id;
     }).catch(function (err) {

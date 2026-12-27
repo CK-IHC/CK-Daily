@@ -1,7 +1,7 @@
 {
-  "name": "CK Daily — by IHC-Central Kitchen",
+  "name": "CK Daily — by ihc - Central Kitchen",
   "short_name": "CK Daily",
-  "description": "สั่งอาหาร/เครื่องดื่มล่วงหน้าเป็นรอบ จาก IHC-Central Kitchen",
+  "description": "สั่งอาหาร/เครื่องดื่มล่วงหน้าเป็นรอบ จาก ihc - Central Kitchen",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

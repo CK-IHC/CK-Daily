@@ -46,7 +46,7 @@ function publicOrder_(o) {
     slip_urls: parseSlipUrls_(o),
     status: normalizeOrderStatus_(o.status), cancel_reason: o.cancel_reason, placed_at: o.placed_at, confirmed_at: o.confirmed_at,
     ready_at: o.ready_at, completed_at: o.completed_at, staff_id: o.staff_id,
-    photo_url: o.photo_url || '', admin_note: o.admin_note || ''
+    photo_url: o.photo_url || '', admin_note: o.admin_note || '', pickup_date: ymd_(o.pickup_date)
   };
 }
 
@@ -82,6 +82,14 @@ function orderCreate(payload, token) {
       var round = getRoundOrThrow_(payload.round_id);
       assertRoundOpenForOrder_(round);
 
+      // รอบแบบหลายวัน: ลูกค้าต้องเลือกวันรับที่ยังเปิดให้เลือกอยู่จริง — รอบแบบเดิมไม่มีวันรับระดับออเดอร์
+      var pickupDate = '';
+      if (isMultiDayRound_(round)) {
+        pickupDate = String(payload.pickup_date || '');
+        if (!pickupDate) throw new ApiError('E_INVALID_PAYLOAD', 'กรุณาเลือกวันรับสินค้า', 'pickup_date');
+        if (availablePickupDates_(round).indexOf(pickupDate) === -1) throw new ApiError('E_INVALID_PAYLOAD', 'วันรับสินค้าที่เลือกไม่อยู่ในช่วงที่เปิดให้รับ กรุณาเลือกใหม่', 'pickup_date');
+      }
+
       // คำนวณราคาจริงใหม่ทั้งหมดภายใน Lock (strict) — ห้ามเชื่อราคา/สต็อกจาก client เด็ดขาด
       var totals = computeOrderTotals_(payload.items, payload.order_type, payload.coupon_code, auth.user.user_id, true);
 
@@ -96,7 +104,7 @@ function orderCreate(payload, token) {
         payment_method: paymentMethod, payment_status: isTransferLike ? 'pending_verify' : 'unpaid',
         slip_url: payload.slip_url || '', status: 'pending', cancel_reason: '',
         placed_at: fmtDateTime(new Date()), confirmed_at: '', ready_at: '', completed_at: '', staff_id: '',
-        client_order_id: clientOrderId
+        client_order_id: clientOrderId, pickup_date: pickupDate
       };
       insertRow('Orders', order);
 
@@ -518,7 +526,8 @@ function adminOrderItemsExport(payload, token) {
   requireRole(token, ['staff', 'manager', 'admin']);
   payload = payload || {};
   var orders = findAll('Orders', function (o) { return orderMatchesFilters_(o, payload); });
-  var orderIds = {}; orders.forEach(function (o) { orderIds[o.order_id] = true; });
+  var orderIds = {}, pickupByOrder = {};
+  orders.forEach(function (o) { orderIds[o.order_id] = true; pickupByOrder[o.order_id] = ymd_(o.pickup_date); });
   var items = findAll('OrderItems', function (i) { return orderIds[i.order_id]; })
     .sort(function (a, b) { return toDate(b.created_at) - toDate(a.created_at); });
 
@@ -532,7 +541,7 @@ function adminOrderItemsExport(payload, token) {
       order_no: i.order_no || '', order_id: i.order_id, sku: i.sku || '',
       customer_name: i.customer_name || '', user_id: i.user_id || '', phone: i.phone || '', category_id: i.category_id || '',
       visit_no: visit.seq + '/' + visit.total, product_name: i.product_name, qty: numFrom(i.qty), unit_price: numFrom(i.unit_price), line_total: numFrom(i.line_total),
-      note: i.note || '', created_at: i.created_at
+      note: i.note || '', pickup_date: pickupByOrder[i.order_id], created_at: i.created_at
     };
   }));
 }

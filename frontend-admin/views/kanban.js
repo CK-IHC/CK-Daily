@@ -27,7 +27,7 @@ Views.kanban = function (container) {
           return '<div class="kanban-card" draggable="true" data-id="' + o.order_id + '" data-status="' + o.status + '">' +
             (o.photo_url ? '<img src="' + o.photo_url + '" style="width:100%;height:60px;object-fit:cover;border-radius:6px;margin-bottom:6px">' : '') +
             '<b>#' + o.order_no + '</b> ' + (o.has_frozen ? Icon('snowflake', 12, 'color:#2563eb;display:inline-block;vertical-align:middle') : '') + ' ' + UI.money(o.grand_total) + '<br>' + UI.escapeHtml(o.customer_name) + '<br>' +
-            '<span style="color:var(--text-muted)">' + UI.fmtTime(o.placed_at) + '</span></div>';
+            '<span style="color:var(--text-muted)">' + UI.fmtTime(o.placed_at) + '</span>' + (o.pickup_date ? '<br><b>รับ ' + UI.fmtDate(o.pickup_date) + '</b>' : '') + '</div>';
         }).join('') + '</div>';
     }).join('');
 

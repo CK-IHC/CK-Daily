@@ -43,6 +43,7 @@ Views.tracking = function (container, params) {
       '<div class="container">' +
         '<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center">' +
           '<span>สถานะการชำระเงิน</span><b>' + paymentChip + '</b></div>' +
+        (order.pickup_date ? '<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center"><span>วันรับสินค้า</span><b>' + UI.fmtDate(order.pickup_date) + '</b></div>' : '') +
         (needsSlip ? '<a href="#/payment/' + orderId + '" class="btn btn-outline btn-block" style="margin-bottom:16px">' + Icon('camera', 16) + ' ไปหน้าชำระเงิน / แนบหลักฐานการโอน</a>' : '') +
         '<div class="timeline">' + timelineHtml + '</div>' +
         '<div class="section-title">รายการสินค้า</div>' +

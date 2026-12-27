@@ -32,6 +32,13 @@ var UI = (function () {
     if (isNaN(d.getTime())) return '';
     return d.toLocaleString('th-TH', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   }
+  /** วันที่ล้วน 'yyyy-MM-dd' → "ส. 2 ม.ค. 70" (สร้างจากปี/เดือน/วันตรงๆ ไม่ผ่าน UTC กันวันเลื่อน) */
+  function fmtDate(ymd) {
+    var p = String(ymd || '').split('-').map(Number);
+    if (p.length !== 3 || !p[0] || !p[1] || !p[2]) return '';
+    return new Date(p[0], p[1] - 1, p[2]).toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short', year: '2-digit' });
+  }
+  function fmtDateRange(from, to) { return from === to ? fmtDate(from) : fmtDate(from) + ' – ' + fmtDate(to); }
   function fmtTimeShort(iso) {
     if (!iso) return '';
     var d = new Date(iso);
@@ -51,7 +58,7 @@ var UI = (function () {
     backdrop.onclick = function (e) { if (e.target === backdrop) backdrop.remove(); };
     return backdrop;
   }
-  return { toast: toast, money: money, skeletonGrid: skeletonGrid, loading: loading, fmtTime: fmtTime, fmtTimeShort: fmtTimeShort, escapeHtml: escapeHtml, modal: modal, setHtml: setHtml };
+  return { toast: toast, money: money, skeletonGrid: skeletonGrid, loading: loading, fmtTime: fmtTime, fmtTimeShort: fmtTimeShort, fmtDate: fmtDate, fmtDateRange: fmtDateRange, escapeHtml: escapeHtml, modal: modal, setHtml: setHtml };
 })();
 
 var Views = {};

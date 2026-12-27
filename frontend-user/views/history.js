@@ -76,7 +76,7 @@ Views.history = function (container) {
       var actionHash = (needsPay || isPaid || isPendingVerify) ? '#/payment/' + o.order_id : '#/tracking/' + o.order_id;
       return '<div class="order-card" data-id="' + o.order_id + '">' +
         '<div class="top"><span class="order-no">#' + o.order_no + '</span><span class="chip ' + o.status + '">' + (STATUS_LABEL_TH_[o.status] || o.status) + '</span></div>' +
-        '<div class="meta">' + UI.fmtTime(o.placed_at) + '</div>' +
+        '<div class="meta">' + UI.fmtTime(o.placed_at) + (o.pickup_date ? ' · รับสินค้า ' + UI.fmtDate(o.pickup_date) : '') + '</div>' +
         '<div style="margin:8px 0;border-top:1px dashed var(--border);border-bottom:1px dashed var(--border);padding:6px 0">' + itemLines + '</div>' +
         '<div style="display:flex;justify-content:space-between;align-items:center">' +
           '<b>' + UI.money(o.grand_total) + '</b>' +
@@ -111,7 +111,7 @@ function printOrderHistoryReport_(items, tabLabel) {
   var win = window.open('', '_blank', 'width=700,height=800');
   if (!win) { UI.toast('เบราว์เซอร์บล็อกป๊อปอัป กรุณาอนุญาตแล้วลองใหม่', 'error'); return; }
   var rows = items.map(function (o) {
-    return '<tr><td>#' + UI.escapeHtml(o.order_no) + '</td><td>' + UI.fmtTime(o.placed_at) + '</td>' +
+    return '<tr><td>#' + UI.escapeHtml(o.order_no) + '</td><td>' + UI.fmtTime(o.placed_at) + (o.pickup_date ? '<br>รับ ' + UI.fmtDate(o.pickup_date) : '') + '</td>' +
       '<td>' + (STATUS_LABEL_TH_[o.status] || o.status) + '</td><td style="text-align:right">' + UI.money(o.grand_total) + '</td><td>' + UI.escapeHtml(o.delivery_note || '-') + '</td></tr>';
   }).join('');
   var sum = items.reduce(function (s, o) { return s + Number(o.grand_total || 0); }, 0);
@@ -128,7 +128,7 @@ function printOrderHistoryReport_(items, tabLabel) {
     'table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left}' +
     'th{background:#f3f4f6}tr{page-break-inside:avoid}thead{display:table-header-group}' +
     'tfoot{display:table-footer-group}tfoot td{font-weight:800;border-top:2px solid #333}</style></head><body>' +
-    '<div style="display:flex;align-items:center;gap:12px;margin-bottom:6px"><img src="' + logoUrl + '" style="width:44px;height:44px;border-radius:10px" alt="logo"><div class="print-doc-brand"><b>CK Daily</b><span>by IHC-Central Kitchen</span></div></div>' +
+    '<div style="display:flex;align-items:center;gap:12px;margin-bottom:6px"><img src="' + logoUrl + '" style="width:44px;height:44px;border-radius:10px" alt="logo"><div class="print-doc-brand"><b>CK Daily</b><span>by ihc - Central Kitchen</span></div></div>' +
     '<h2 class="print-doc-title">ประวัติการสั่งซื้อ — ' + UI.escapeHtml(tabLabel) + '</h2>' +
     '<hr class="print-doc-rule">' +
     '<div class="sub">' + UI.escapeHtml(custName) + (custPhone ? ' · ' + UI.escapeHtml(custPhone) : '') + '<br>ทั้งหมด ' + items.length + ' รายการ</div>' +

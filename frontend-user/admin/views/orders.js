@@ -9,7 +9,7 @@ var PRINT_LOGO_URL_ = location.origin + '/icon.svg';
 function printBrandHtml_() {
   return '<div style="display:flex;align-items:center;gap:12px;margin-bottom:6px">' +
     '<img src="' + PRINT_LOGO_URL_ + '" style="width:44px;height:44px;border-radius:10px;flex:none" alt="logo">' +
-    '<div class="print-doc-brand"><b>CK Daily</b><span>by IHC-Central Kitchen</span></div></div>';
+    '<div class="print-doc-brand"><b>CK Daily</b><span>by ihc - Central Kitchen</span></div></div>';
 }
 /** เปลี่ยนสถานะได้อิสระทุกทิศทาง (ตามคำขอให้แก้ไขสถานะผิดพลาดย้อนหลังได้) — ต้องตรงกับ ORDER_TRANSITIONS ฝั่ง backend */
 var ORDER_NEXT_STATUS_ = ORDER_STATUS_LIST_.reduce(function (m, s) {
@@ -43,7 +43,7 @@ function openOrderDetailModal(orderId, onChange) {
       '<button class="modal-close" onclick="this.closest(\'.modal-backdrop\').remove()">✕</button>' +
       '<h3>ออเดอร์ #' + order.order_no + (order.has_frozen ? ' ' + Icon('snowflake', 16, 'display:inline-block;vertical-align:middle;color:#2563eb') : '') +
       ' <span class="chip ' + order.status + '">' + UI.statusLabel(order.status) + '</span></h3>' +
-      '<div style="font-size:13px;color:var(--text-muted);margin-bottom:8px">' + UI.escapeHtml(order.customer_name) + ' · ' + order.phone + (order.department ? ' · ' + UI.escapeHtml(order.department) : '') + ' · ' + UI.fmtTime(order.placed_at) + '</div>' +
+      '<div style="font-size:13px;color:var(--text-muted);margin-bottom:8px">' + UI.escapeHtml(order.customer_name) + ' · ' + order.phone + (order.department ? ' · ' + UI.escapeHtml(order.department) : '') + ' · ' + UI.fmtTime(order.placed_at) + (order.pickup_date ? '<br><b style="color:var(--text)">วันรับสินค้า: ' + UI.fmtDate(order.pickup_date) + '</b>' : '') + '</div>' +
       (order.delivery_note ? '<div style="font-size:13px;background:#fff7ed;border:1px solid #fde68a;border-radius:8px;padding:8px 10px;margin-bottom:10px;white-space:pre-wrap"><b>หมายเหตุจากลูกค้า:</b> ' + UI.escapeHtml(order.delivery_note) + '</div>' : '') +
       '<button id="odPrintBtn" class="btn btn-outline btn-sm" style="margin-bottom:12px">🖨️ พิมพ์ใบเสร็จ</button>' +
       (items.length ? '<div class="table-wrap"><table><thead><tr><th></th><th>สินค้า</th><th>จำนวน</th><th>ยอด</th></tr></thead><tbody>' +
@@ -211,10 +211,10 @@ function receiptPageHtml_(order) {
     return '<tr><td>' + UI.escapeHtml(i.product_name) + (i.is_frozen ? ' <b>[แช่แข็ง]</b>' : '') + (i.note ? '<br><span style="font-size:10px;color:#666">หมายเหตุ: ' + UI.escapeHtml(i.note) + '</span>' : '') + '</td><td style="text-align:center">' + i.qty + '</td><td style="text-align:right">' + UI.money(i.line_total) + '</td></tr>';
   }).join('');
   return '<div class="receipt">' +
-    '<div class="head"><div><div style="display:flex;align-items:center;gap:6px"><img src="' + PRINT_LOGO_URL_ + '" style="width:22px;height:22px;border-radius:6px" alt="logo"><div class="brand">CK Daily</div></div><div class="sub">by IHC-Central Kitchen</div><div class="no">ใบเสร็จ #' + UI.escapeHtml(order.order_no) + '</div></div>' +
+    '<div class="head"><div><div style="display:flex;align-items:center;gap:6px"><img src="' + PRINT_LOGO_URL_ + '" style="width:22px;height:22px;border-radius:6px" alt="logo"><div class="brand">CK Daily</div></div><div class="sub">by ihc - Central Kitchen</div><div class="no">ใบเสร็จ #' + UI.escapeHtml(order.order_no) + '</div></div>' +
     '<img src="' + qrUrl + '" width="90" height="90" alt="QR"></div>' +
     '<hr class="print-doc-rule">' +
-    '<div class="meta">' + UI.escapeHtml(order.customer_name || '') + ' · ' + UI.escapeHtml(order.phone || '') + (order.department ? ' · ' + UI.escapeHtml(order.department) : '') + '<br>' + UI.fmtTime(order.placed_at) + '</div>' +
+    '<div class="meta">' + UI.escapeHtml(order.customer_name || '') + ' · ' + UI.escapeHtml(order.phone || '') + (order.department ? ' · ' + UI.escapeHtml(order.department) : '') + '<br>' + UI.fmtTime(order.placed_at) + (order.pickup_date ? '<br><b>วันรับสินค้า: ' + UI.fmtDate(order.pickup_date) + '</b>' : '') + '</div>' +
     (order.delivery_note ? '<div class="meta" style="margin-top:4px"><b>หมายเหตุ:</b> ' + UI.escapeHtml(order.delivery_note) + '</div>' : '') +
     '<table><thead><tr><th>รายการ</th><th style="text-align:center">จำนวน</th><th style="text-align:right">ยอด</th></tr></thead><tbody>' + itemRows + '</tbody></table>' +
     '<div class="total"><span>ยอดสุทธิ</span><span>' + UI.money(order.grand_total) + '</span></div>' +
@@ -258,7 +258,7 @@ function buildDetailRows_(orders) {
       rows.push({
         order_id: o.order_id, order_no: o.order_no, customer_name: o.customer_name, phone: o.phone,
         phone_order_total: o.phone_order_total || 0, phone_order_seq: o.phone_order_seq || 0,
-        grand_total: o.grand_total, payment_status: o.payment_status, status: o.status, placed_at: o.placed_at,
+        grand_total: o.grand_total, payment_status: o.payment_status, status: o.status, placed_at: o.placed_at, pickup_date: o.pickup_date || '',
         product_name: i ? i.product_name : '-', qty: i ? i.qty : '', line_total: i ? i.line_total : '',
         is_frozen: !!(i && i.is_frozen), note: i ? (i.note || '') : ''
       });
@@ -267,6 +267,9 @@ function buildDetailRows_(orders) {
   return rows;
 }
 
+/** แสดงคอลัมน์ "วันรับ" เฉพาะเมื่อมีออเดอร์จากรอบแบบหลายวันอยู่ในรายการ — รอบแบบเดิมตารางหน้าตาเหมือนเดิม */
+function hasPickupDate_(rows) { return rows.some(function (r) { return r.pickup_date; }); }
+
 /**
  * พิมพ์รายงาน "รายละเอียดออเดอร์" (แท็บ รายละเอียด) เป็นหน้าต่างพิมพ์แยกของตัวเอง (ไม่ใช้ UI.printWithHeader)
  * ใช้ tfoot (display:table-footer-group) สำหรับบรรทัด "พิมพ์โดย" แทน position:fixed — tfoot เป็นกลไกมาตรฐาน
@@ -274,6 +277,7 @@ function buildDetailRows_(orders) {
  * (ต่างจาก position:fixed ที่พึ่งพาการเว้น margin เอาไว้เฉยๆ ซึ่งพลาดได้ถ้า rowspan/แถวสูงผิดปกติ)
  */
 function printOrdersDetailReport_(rows) {
+  var showPickup = hasPickupDate_(rows);
   var win = window.open('', '_blank', 'width=900,height=800');
   if (!win) { UI.toast('เบราว์เซอร์บล็อกป๊อปอัป กรุณาอนุญาตแล้วลองใหม่', 'error'); return; }
   var orderIds = {}; rows.forEach(function (r) { orderIds[r.order_id] = true; });
@@ -281,7 +285,7 @@ function printOrdersDetailReport_(rows) {
     return '<tr><td>#' + UI.escapeHtml(r.order_no) + '</td><td>' + UI.escapeHtml(r.customer_name) + '</td><td>' + r.phone + '</td>' +
       '<td>' + r.phone_order_seq + '/' + r.phone_order_total + '</td>' +
       '<td style="text-align:right">' + UI.money(r.grand_total) + '</td><td>' + r.payment_status + '</td><td>' + UI.statusLabel(r.status) + '</td>' +
-      '<td>' + UI.fmtTime(r.placed_at) + '</td>' +
+      '<td>' + UI.fmtTime(r.placed_at) + '</td>' + (showPickup ? '<td>' + (UI.fmtDate(r.pickup_date) || '-') + '</td>' : '') +
       '<td>' + UI.escapeHtml(r.product_name) + (r.is_frozen ? ' [แช่แข็ง]' : '') + (r.qty !== '' ? ' x' + r.qty : '') + '</td>' +
       '<td>' + UI.escapeHtml(r.note || '-') + '</td></tr>';
   }).join('');
@@ -299,7 +303,7 @@ function printOrdersDetailReport_(rows) {
     '<h2 class="print-doc-title">รายละเอียดออเดอร์</h2>' +
     '<hr class="print-doc-rule">' +
     '<div class="sub">ทั้งหมด ' + Object.keys(orderIds).length + ' ออเดอร์ (' + rows.length + ' รายการสินค้า)</div>' +
-    '<table><thead><tr><th>เลขที่</th><th>ลูกค้า</th><th>เบอร์</th><th>ครั้งที่</th><th style="text-align:right">ยอด</th><th>ชำระเงิน</th><th>สถานะ</th><th>เวลา</th><th>รายการสั่งซื้อ</th><th>หมายเหตุ</th></tr></thead>' +
+    '<table><thead><tr><th>เลขที่</th><th>ลูกค้า</th><th>เบอร์</th><th>ครั้งที่</th><th style="text-align:right">ยอด</th><th>ชำระเงิน</th><th>สถานะ</th><th>เวลา</th>' + (showPickup ? '<th>วันรับ</th>' : '') + '<th>รายการสั่งซื้อ</th><th>หมายเหตุ</th></tr></thead>' +
     '<tbody>' + htmlRows + '</tbody></table>' +
     '<script>window.onload=function(){window.print();};<\/script></body></html>';
   win.document.open(); win.document.write(html); win.document.close();
@@ -341,12 +345,13 @@ function printOrderReceiptsBatch(orders, perSheet) {
 
 /** พิมพ์รายงานสรุปออเดอร์ทั้งหมดที่กรองอยู่ในตาราง (เลขที่/ลูกค้า/ยอด/สถานะ) */
 function printOrdersReport(items, total) {
+  var showPickup = hasPickupDate_(items);
   var win = window.open('', '_blank', 'width=700,height=800');
   if (!win) { UI.toast('เบราว์เซอร์บล็อกป๊อปอัป กรุณาอนุญาตแล้วลองใหม่', 'error'); return; }
   var rows = items.map(function (o) {
     var itemNotes = (o.items || []).map(function (i) { return i.note; }).filter(Boolean).join('; ');
     return '<tr><td>#' + UI.escapeHtml(o.order_no) + '</td><td>' + UI.escapeHtml(o.customer_name) + '</td><td>' + UI.escapeHtml(o.phone) + '</td>' +
-      '<td>' + o.phone_order_seq + '/' + o.phone_order_total + '</td><td>' + UI.escapeHtml(o.department || '-') + '</td>' +
+      '<td>' + o.phone_order_seq + '/' + o.phone_order_total + '</td><td>' + UI.escapeHtml(o.department || '-') + '</td>' + (showPickup ? '<td>' + (UI.fmtDate(o.pickup_date) || '-') + '</td>' : '') +
       '<td style="text-align:right">' + UI.money(o.grand_total) + '</td><td>' + UI.statusLabel(o.status) + '</td><td>' + UI.escapeHtml(itemNotes || '-') + '</td></tr>';
   }).join('');
   var sum = items.reduce(function (s, o) { return s + Number(o.grand_total || 0); }, 0);
@@ -364,8 +369,8 @@ function printOrdersReport(items, total) {
     '<h2 class="print-doc-title">รายงานออเดอร์</h2>' +
     '<hr class="print-doc-rule">' +
     '<div class="sub">ทั้งหมด ' + total + ' รายการ (แสดง ' + items.length + ' รายการในหน้านี้)</div>' +
-    '<table><thead><tr><th>เลขที่</th><th>ลูกค้า</th><th>เบอร์</th><th>ครั้งที่</th><th>แผนก</th><th style="text-align:right">ยอด</th><th>สถานะ</th><th>หมายเหตุ</th></tr></thead>' +
-    '<tfoot><tr><td colspan="5">รวม</td><td style="text-align:right">' + UI.money(sum) + '</td><td></td><td></td></tr></tfoot>' +
+    '<table><thead><tr><th>เลขที่</th><th>ลูกค้า</th><th>เบอร์</th><th>ครั้งที่</th><th>แผนก</th>' + (showPickup ? '<th>วันรับ</th>' : '') + '<th style="text-align:right">ยอด</th><th>สถานะ</th><th>หมายเหตุ</th></tr></thead>' +
+    '<tfoot><tr><td colspan="' + (showPickup ? 6 : 5) + '">รวม</td><td style="text-align:right">' + UI.money(sum) + '</td><td></td><td></td></tr></tfoot>' +
     '<tbody>' + rows + '</tbody></table>' +
     '<script>window.onload=function(){window.print();};<\/script></body></html>';
   win.document.open(); win.document.write(html); win.document.close();
@@ -455,7 +460,7 @@ function showScanResultModal(order, onDone) {
   var m2 = UI.modal(
     '<button class="modal-close" onclick="this.closest(\'.modal-backdrop\').remove()">✕</button>' +
     '<h3>พบออเดอร์ #' + UI.escapeHtml(order.order_no) + '</h3>' +
-    '<div style="font-size:13px;color:var(--text-muted);margin-bottom:10px">' + UI.escapeHtml(order.customer_name) + ' · ' + order.phone + '</div>' +
+    '<div style="font-size:13px;color:var(--text-muted);margin-bottom:10px">' + UI.escapeHtml(order.customer_name) + ' · ' + order.phone + (order.pickup_date ? '<br><b style="color:var(--text)">วันรับสินค้า: ' + UI.fmtDate(order.pickup_date) + '</b>' : '') + '</div>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">' +
       '<span class="chip ' + order.status + '">' + UI.statusLabel(order.status) + '</span>' +
       '<span class="chip ' + order.payment_status + '">' + (PAYMENT_STATUS_LABEL_[order.payment_status] || order.payment_status) + '</span>' +
@@ -605,7 +610,7 @@ Views.orders = function (container) {
   document.getElementById('btnExport').onclick = function () {
     if (!lastData) return;
     UI.exportCsv('orders.csv', lastData.items.map(function (o) {
-      return { order_no: o.order_no, customer: o.customer_name, phone: o.phone, status: o.status, payment_status: o.payment_status, grand_total: o.grand_total, placed_at: o.placed_at };
+      return { order_no: o.order_no, customer: o.customer_name, phone: o.phone, status: o.status, payment_status: o.payment_status, grand_total: o.grand_total, placed_at: o.placed_at, pickup_date: o.pickup_date || '' };
     }));
   };
   document.getElementById('btnExportItems').onclick = function () {
@@ -801,6 +806,7 @@ Views.orders = function (container) {
     if (!el) return; // ผู้ใช้เปลี่ยนหน้าไปแล้วก่อนตอบกลับ
     if (!rows.length) { el.innerHTML = '<div class="empty-state">ไม่พบออเดอร์</div>'; return; }
     var orderIds = {}; rows.forEach(function (r) { orderIds[r.order_id] = true; });
+    var showPickup = hasPickupDate_(rows);
     var bodyHtml = rows.map(function (r) {
       return '<tr>' +
         '<td class="no-print"><input type="checkbox" class="rowChk" data-id="' + r.order_id + '"' + (selected[r.order_id] ? ' checked' : '') + '></td>' +
@@ -811,7 +817,7 @@ Views.orders = function (container) {
         '<td>' + UI.money(r.grand_total) + '</td>' +
         '<td><span class="chip ' + r.payment_status + '">' + r.payment_status + '</span></td>' +
         '<td><span class="chip ' + r.status + '">' + UI.statusLabel(r.status) + '</span></td>' +
-        '<td>' + UI.fmtTime(r.placed_at) + '</td>' +
+        '<td>' + UI.fmtTime(r.placed_at) + '</td>' + (showPickup ? '<td>' + (UI.fmtDate(r.pickup_date) || '-') + '</td>' : '') +
         '<td style="font-size:12px">' + UI.escapeHtml(r.product_name) + (r.is_frozen ? ' <b>[แช่แข็ง]</b>' : '') + (r.qty !== '' ? ' x' + r.qty + ' <span style="color:var(--text-muted)">(' + UI.money(r.line_total) + ')</span>' : '') + '</td>' +
         '<td style="font-size:12px">' + UI.escapeHtml(r.note || '-') + '</td>' +
         '<td class="no-print"><button class="btn btn-outline btn-sm manageBtn" data-id="' + r.order_id + '">จัดการ</button></td>' +
@@ -821,7 +827,7 @@ Views.orders = function (container) {
       '<th class="no-print"><input type="checkbox" class="selectAllChk"></th>' +
       '<th data-key="order_no">เลขที่</th><th data-key="customer_name">ลูกค้า</th><th data-key="phone">เบอร์</th><th data-key="phone_order_seq">ครั้งที่</th>' +
       '<th data-key="grand_total">ยอด</th><th data-key="payment_status">ชำระเงิน</th><th data-key="status">สถานะ</th>' +
-      '<th data-key="placed_at">เวลา</th><th data-key="product_name">รายการสั่งซื้อ</th><th data-key="note">หมายเหตุ</th>' +
+      '<th data-key="placed_at">เวลา</th>' + (showPickup ? '<th data-key="pickup_date">วันรับ</th>' : '') + '<th data-key="product_name">รายการสั่งซื้อ</th><th data-key="note">หมายเหตุ</th>' +
       '<th class="no-print">จัดการ</th></tr></thead><tbody>' + bodyHtml + '</tbody></table></div>' +
       '<div style="margin-top:10px;font-size:12px;color:var(--text-muted)">ทั้งหมด ' + Object.keys(orderIds).length + ' ออเดอร์ (' + rows.length + ' รายการสินค้า)</div>';
     el.querySelectorAll('.detailLink').forEach(function (b) { b.onclick = function () { openOrderDetailModal(b.dataset.id, load); }; });
@@ -862,7 +868,8 @@ Views.orders = function (container) {
     var el = document.getElementById('tableArea');
     if (!el) return; // ผู้ใช้เปลี่ยนหน้าไปแล้วก่อนตอบกลับ
     if (!data.items.length) { el.innerHTML = '<div class="empty-state">ไม่พบออเดอร์</div>'; return; }
-    el.innerHTML = '<div class="table-wrap"><table><thead><tr><th class="no-print"><input type="checkbox" class="selectAllChk"></th><th></th><th data-key="order_no">เลขที่</th><th data-key="customer_name">ลูกค้า</th><th data-key="phone">เบอร์</th><th data-key="phone_order_seq">ครั้งที่</th><th data-key="grand_total">ยอด</th><th data-key="payment_status">ชำระเงิน</th><th data-key="status">สถานะ</th><th data-key="placed_at">เวลา</th><th class="no-print">จัดการ</th></tr></thead><tbody>' +
+    var showPickup = hasPickupDate_(data.items);
+    el.innerHTML = '<div class="table-wrap"><table><thead><tr><th class="no-print"><input type="checkbox" class="selectAllChk"></th><th></th><th data-key="order_no">เลขที่</th><th data-key="customer_name">ลูกค้า</th><th data-key="phone">เบอร์</th><th data-key="phone_order_seq">ครั้งที่</th><th data-key="grand_total">ยอด</th><th data-key="payment_status">ชำระเงิน</th><th data-key="status">สถานะ</th><th data-key="placed_at">เวลา</th>' + (showPickup ? '<th data-key="pickup_date">วันรับ</th>' : '') + '<th class="no-print">จัดการ</th></tr></thead><tbody>' +
       data.items.map(function (o) {
         var nextOptions = nextStatusOptionsFor_(o.status).map(function (s) { return '<option value="' + s + '">' + UI.statusLabel(s) + '</option>'; }).join('');
         return '<tr><td class="no-print"><input type="checkbox" class="rowChk" data-id="' + o.order_id + '"' + (selected[o.order_id] ? ' checked' : '') + '></td><td>' + (o.photo_url ? '<img src="' + o.photo_url + '" style="width:32px;height:32px;object-fit:cover;border-radius:6px">' : '') + (o.has_frozen ? Icon('snowflake', 13, 'color:#2563eb;display:inline-block;vertical-align:middle') : '') + '</td>' +
@@ -870,7 +877,7 @@ Views.orders = function (container) {
           '<td>' + (o.phone_order_total > 1 ? '<span class="chip" style="background:#eef2ff;color:#4338ca" title="ลูกค้าเบอร์นี้สั่งมาแล้ว ' + o.phone_order_total + ' ครั้ง">' + o.phone_order_seq + '/' + o.phone_order_total + '</span>' : o.phone_order_seq + '/' + o.phone_order_total) + '</td>' +
           '<td>' + UI.money(o.grand_total) + '</td>' +
           '<td><span class="chip ' + o.payment_status + '">' + o.payment_status + '</span></td>' +
-          '<td><span class="chip ' + o.status + '">' + UI.statusLabel(o.status) + '</span></td><td>' + UI.fmtTime(o.placed_at) + '</td>' +
+          '<td><span class="chip ' + o.status + '">' + UI.statusLabel(o.status) + '</span></td><td>' + UI.fmtTime(o.placed_at) + '</td>' + (showPickup ? '<td>' + (UI.fmtDate(o.pickup_date) || '-') + '</td>' : '') +
           '<td>' + (nextOptions ? '<select class="form-control statusSelect" data-id="' + o.order_id + '" style="width:auto"><option value="">เปลี่ยนสถานะ...</option>' + nextOptions + '</select>' : '-') +
           ' <button class="btn btn-sm btn-outline detailBtn" data-id="' + o.order_id + '">รายละเอียด</button>' +
           ' <button class="btn btn-sm btn-outline printBtn" data-id="' + o.order_id + '" title="พิมพ์ใบเสร็จ">🖨️</button>' +

@@ -1,6 +1,6 @@
 /**
  * Utils.gs — ค่าคงที่ร่วม, ตัวสร้าง ID, validation, response schema, helper วันเวลา
- * CK Daily — by IHC-Central Kitchen
+ * CK Daily — by ihc - Central Kitchen
  */
 
 // ตั้งค่า Sheet ID เริ่มต้น (override ได้ผ่าน Script Properties key "SHEET_ID")
@@ -179,6 +179,13 @@ function addMinutes(date, minutes) {
 function fmtDateTime(date) {
   if (!date) return '';
   return Utilities.formatDate(toDate(date), TIMEZONE, "yyyy-MM-dd'T'HH:mm:ssXXX");
+}
+
+/** วันที่ล้วน 'yyyy-MM-dd' — Sheets แปลงข้อความวันที่เป็น Date เองตอนบันทึก จึงต้องแปลงกลับตามเวลาไทยเสมอ กันวันเลื่อน */
+function ymd_(v) {
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+  var d = toDate(v);
+  return d ? Utilities.formatDate(d, TIMEZONE, 'yyyy-MM-dd') : '';
 }
 
 /** ===================== Password/OTP hash (SHA-256) ===================== */

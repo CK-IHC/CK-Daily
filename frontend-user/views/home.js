@@ -26,8 +26,9 @@ Views.home = function (container) {
   Api.call('catalog.getActiveRounds').then(function (r) {
     rounds = r;
     var open = rounds.find(function (x) { return x.is_open_for_order; });
-    var currentIsOpenRound = open && State.roundId === open.round_id;
-    // เลือกรอบที่เปิดรับอยู่เป็นค่าเริ่มต้นเสมอเมื่อเข้าหน้าแรก (ไม่ค้างอยู่ที่รอบเก่าที่ปิดรับไปแล้ว)
+    // เปิดรับพร้อมกันได้หลายรอบ — ต้องคงรอบที่ลูกค้าเลือกเองไว้ตราบใดที่รอบนั้นยังเปิดรับอยู่ ไม่ดีดกลับไปรอบแรก
+    var currentIsOpenRound = rounds.some(function (x) { return x.round_id === State.roundId && x.is_open_for_order; });
+    // รอบที่เลือกไว้ปิดรับไปแล้ว/ยังไม่เคยเลือก → ใช้รอบแรกที่เปิดรับอยู่
     if (!currentIsOpenRound) {
       if (open) State.roundId = open.round_id;
       else if (!State.roundId || !rounds.some(function (x) { return x.round_id === State.roundId; })) {
@@ -129,6 +130,7 @@ Views.home = function (container) {
       '</div>' +
       (isOpen ? '<div class="countdown" id="countdownText">--:--:--</div>' : '<div class="note">โปรดรอรอบถัดไป</div>') +
       '<div class="note">เปิดรับ ' + UI.fmtTime(round.open_at) + ' — ปิดรับ ' + UI.fmtTime(round.close_at) + '</div>' +
+      (round.pickup_from ? '<div class="note">รับสินค้า ' + UI.fmtDateRange(round.pickup_from, round.pickup_to) + ' (เลือกวันได้ในตะกร้า)</div>' : '') +
       (round.delivery_location ? '<div class="delivery-location-box">' + Icon('pin', 15) + '<span>จัดส่งที่: ' + UI.escapeHtml(round.delivery_location) + '</span></div>' : '') +
       (round.note ? '<div class="note">' + UI.escapeHtml(round.note) + '</div>' : '') +
       '</div>';
@@ -139,7 +141,7 @@ Views.home = function (container) {
   function showRoundPicker() {
     var html = rounds.map(function (r) {
       return '<div class="radio-card ' + (r.round_id === State.roundId ? 'selected' : '') + '" data-id="' + r.round_id + '">' +
-        '<div><b>' + UI.escapeHtml(r.round_name) + '</b><div style="font-size:12px;color:var(--text-muted)">ปิดรับ ' + UI.fmtTime(r.close_at) + '</div></div></div>';
+        '<div><b>' + UI.escapeHtml(r.round_name) + '</b><div style="font-size:12px;color:var(--text-muted)">ปิดรับ ' + UI.fmtTime(r.close_at) + (r.pickup_from ? '<br>รับสินค้า ' + UI.fmtDateRange(r.pickup_from, r.pickup_to) : '') + '</div></div></div>';
     }).join('');
     var backdrop = document.createElement('div');
     backdrop.className = 'sheet-backdrop';

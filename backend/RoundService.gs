@@ -4,12 +4,50 @@
 
 var ROUND_STATUSES = ['draft', 'open', 'closed', 'preparing', 'delivering', 'completed', 'cancelled'];
 
+var MAX_PICKUP_DAYS_ = 92;
+
+/** ทุกวันตั้งแต่ from ถึง to (รวมหัวท้าย) เป็น 'yyyy-MM-dd' */
+function pickupDatesBetween_(from, to) {
+  var p = from.split('-').map(Number), out = [];
+  for (var i = 0; i <= MAX_PICKUP_DAYS_; i++) {
+    var d = new Date(Date.UTC(p[0], p[1] - 1, p[2] + i)).toISOString().slice(0, 10);
+    if (d > to) break;
+    out.push(d);
+  }
+  return out;
+}
+
+/** รอบแบบ "หลายวัน" (ลูกค้าเลือกวันรับเอง) = มีทั้ง pickup_from และ pickup_to — รอบแบบเดิมสองช่องนี้ว่าง */
+function isMultiDayRound_(r) {
+  return !!(ymd_(r.pickup_from) && ymd_(r.pickup_to));
+}
+
+/** วันรับที่ลูกค้ายังเลือกได้ (ตัดวันที่ผ่านไปแล้วออก) — รอบแบบเดิมคืน [] */
+function availablePickupDates_(r) {
+  if (!isMultiDayRound_(r)) return [];
+  var from = ymd_(r.pickup_from), today = ymd_(new Date());
+  return pickupDatesBetween_(from > today ? from : today, ymd_(r.pickup_to));
+}
+
+/** ตรวจช่วงวันรับจากแอดมิน คืน patch สำหรับบันทึก — ส่งค่าว่างทั้งคู่ = กลับไปใช้รอบแบบเดิม */
+function pickupRangePatch_(payload) {
+  var from = payload.pickup_from || '', to = payload.pickup_to || '';
+  if (!from && !to) return { pickup_from: '', pickup_to: '' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) throw new ApiError('E_INVALID_PAYLOAD', 'กรุณาเลือกวันรับสินค้าให้ครบทั้งวันเริ่มต้นและวันสิ้นสุด', 'pickup_from');
+  if (from > to) throw new ApiError('E_INVALID_PAYLOAD', 'วันรับสินค้าวันสุดท้ายต้องไม่อยู่ก่อนวันแรก', 'pickup_to');
+  if (pickupDatesBetween_(from, to).length > MAX_PICKUP_DAYS_) throw new ApiError('E_INVALID_PAYLOAD', 'ช่วงวันรับสินค้ายาวเกินไป (สูงสุด ' + MAX_PICKUP_DAYS_ + ' วัน)', 'pickup_to');
+  return { pickup_from: from, pickup_to: to };
+}
+
 function publicRound_(r) {
+  var pickupDates = availablePickupDates_(r);
   return {
     round_id: r.round_id, round_name: r.round_name, open_at: r.open_at, close_at: r.close_at,
     delivery_at: r.delivery_at, status: r.status, capacity: numFrom(r.capacity),
     current_orders: numFrom(r.current_orders), note: r.note, delivery_location: r.delivery_location || '',
+    pickup_from: ymd_(r.pickup_from), pickup_to: ymd_(r.pickup_to), pickup_dates: pickupDates,
     is_open_for_order: r.status === 'open' && toDate(r.close_at) > new Date() &&
+      (!isMultiDayRound_(r) || pickupDates.length > 0) &&
       (numFrom(r.capacity) === 0 || numFrom(r.current_orders) < numFrom(r.capacity))
   };
 }
@@ -30,6 +68,7 @@ function getRoundOrThrow_(roundId) {
 function assertRoundOpenForOrder_(round) {
   if (round.status !== 'open') throw new ApiError('E_ROUND_CLOSED', 'รอบนี้ปิดรับออเดอร์แล้ว');
   if (toDate(round.close_at) < new Date()) throw new ApiError('E_ROUND_CLOSED', 'เลยเวลาปิดรับออเดอร์ของรอบนี้แล้ว');
+  if (isMultiDayRound_(round) && !availablePickupDates_(round).length) throw new ApiError('E_ROUND_CLOSED', 'เลยช่วงวันรับสินค้าของรอบนี้แล้ว');
   if (numFrom(round.capacity) > 0 && numFrom(round.current_orders) >= numFrom(round.capacity)) {
     throw new ApiError('E_ROUND_FULL', 'รอบนี้เต็มแล้ว กรุณาเลือกรอบถัดไป');
   }
@@ -51,10 +90,12 @@ function adminRoundsList(payload, token) {
 function adminRoundsCreate(payload, token) {
   var auth = requireRole(token, ['manager', 'admin']);
   requireFields(payload, ['round_name', 'open_at', 'close_at', 'delivery_at']);
+  var pickup = pickupRangePatch_(payload);
   var obj = {
     round_id: genRoundId(), round_name: payload.round_name, open_at: payload.open_at, close_at: payload.close_at,
     delivery_at: payload.delivery_at, status: payload.status || 'draft', capacity: numFrom(payload.capacity),
-    current_orders: 0, note: payload.note || '', delivery_location: payload.delivery_location || ''
+    current_orders: 0, note: payload.note || '', delivery_location: payload.delivery_location || '',
+    pickup_from: pickup.pickup_from, pickup_to: pickup.pickup_to
   };
   insertRow('Rounds', obj);
   writeAudit(auth.user.user_id, auth.user.role, 'create', 'Round', obj.round_id, null, obj);
@@ -66,6 +107,10 @@ function adminRoundsUpdate(payload, token) {
   requireFields(payload, ['round_id']);
   var patch = {};
   ['round_name', 'open_at', 'close_at', 'delivery_at', 'note', 'delivery_location'].forEach(function (f) { if (payload[f] !== undefined) patch[f] = payload[f]; });
+  if (payload.pickup_from !== undefined || payload.pickup_to !== undefined) {
+    var pickup = pickupRangePatch_(payload);
+    patch.pickup_from = pickup.pickup_from; patch.pickup_to = pickup.pickup_to;
+  }
   if (payload.capacity !== undefined) patch.capacity = numFrom(payload.capacity);
   var updated = updateByKey('Rounds', 'round_id', payload.round_id, patch);
   writeAudit(auth.user.user_id, auth.user.role, 'update', 'Round', payload.round_id, null, updated);
@@ -133,15 +178,28 @@ function adminRoundsSummary(payload, token) {
   orders.forEach(function (o) { orderIds[o.order_id] = true; });
   var items = findAll('OrderItems', function (i) { return orderIds[i.order_id]; });
 
-  var productTotals = {};
-  items.forEach(function (i) {
-    var key = i.product_name;
-    if (!productTotals[key]) productTotals[key] = 0;
-    productTotals[key] += numFrom(i.qty);
+  function productionSheetOf_(list) {
+    var totals = {};
+    list.forEach(function (i) { totals[i.product_name] = (totals[i.product_name] || 0) + numFrom(i.qty); });
+    return Object.keys(totals).map(function (name) { return { product_name: name, qty: totals[name] }; })
+      .sort(function (a, b) { return b.qty - a.qty; });
+  }
+  var productionSheet = productionSheetOf_(items);
+
+  // แยกยอดผลิตตามวันรับ — มีเฉพาะรอบที่มีออเดอร์ระบุวันรับ (ออเดอร์ที่ไม่ได้ระบุ รวมไว้ในกลุ่มวันว่าง '')
+  var dateByOrder = {}, ordersByDate = {};
+  orders.forEach(function (o) {
+    var d = ymd_(o.pickup_date);
+    dateByOrder[o.order_id] = d;
+    ordersByDate[d] = (ordersByDate[d] || 0) + 1;
   });
-  var productionSheet = Object.keys(productTotals).map(function (name) {
-    return { product_name: name, qty: productTotals[name] };
-  }).sort(function (a, b) { return b.qty - a.qty; });
+  var dates = Object.keys(ordersByDate).sort();
+  var productionByDate = dates.some(function (d) { return d; }) ? dates.map(function (d) {
+    return {
+      pickup_date: d, total_orders: ordersByDate[d],
+      items: productionSheetOf_(items.filter(function (i) { return dateByOrder[i.order_id] === d; }))
+    };
+  }) : [];
 
   var financeSummary = { cash: 0, transfer: 0, promptpay: 0, credit: 0, pending_verify: 0, total: 0 };
   orders.forEach(function (o) {
@@ -155,6 +213,7 @@ function adminRoundsSummary(payload, token) {
   return ok({
     round: publicRound_(round),
     production_sheet: productionSheet,
+    production_by_date: productionByDate,
     total_items: productionSheet.reduce(function (s, p) { return s + p.qty; }, 0),
     total_orders: orders.length,
     finance_summary: financeSummary

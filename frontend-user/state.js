@@ -9,7 +9,7 @@ var State = (function () {
       var raw = localStorage.getItem(KEY);
       if (raw) return JSON.parse(raw);
     } catch (e) { /* ignore */ }
-    return { token: null, user: null, cart: [], roundId: null, orderType: 'pickup', address: '', couponCode: '', paymentMethod: 'cash', deliveryNote: '', pendingOrderId: '' };
+    return { token: null, user: null, cart: [], roundId: null, orderType: 'pickup', address: '', couponCode: '', paymentMethod: 'cash', deliveryNote: '', pickupDate: '', pendingOrderId: '' };
   }
 
   var data = load();
@@ -42,6 +42,8 @@ var State = (function () {
     set couponCode(v) { data.couponCode = v; save(); },
     get deliveryNote() { return data.deliveryNote; },
     set deliveryNote(v) { data.deliveryNote = v; save(); },
+    get pickupDate() { return data.pickupDate || ''; },
+    set pickupDate(v) { data.pickupDate = v; save(); },
     get paymentMethod() { return data.paymentMethod; },
     set paymentMethod(v) { data.paymentMethod = v; save(); },
 

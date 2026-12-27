@@ -12,6 +12,13 @@ var UI = (function () {
   }
   function money(n) { return '฿' + Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
   function loading() { return '<div class="loading-center">กำลังโหลด...</div>'; }
+  /** วันที่ล้วน 'yyyy-MM-dd' → "ส. 2 ม.ค. 70" (สร้างจากปี/เดือน/วันตรงๆ ไม่ผ่าน UTC กันวันเลื่อน) */
+  function fmtDate(ymd) {
+    var p = String(ymd || '').split('-').map(Number);
+    if (p.length !== 3 || !p[0] || !p[1] || !p[2]) return '';
+    return new Date(p[0], p[1] - 1, p[2]).toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short', year: '2-digit' });
+  }
+  function fmtDateRange(from, to) { return from === to ? fmtDate(from) : fmtDate(from) + ' – ' + fmtDate(to); }
   function fmtTime(iso) { if (!iso) return '-'; var d = new Date(iso); return isNaN(d) ? '-' : d.toLocaleString('th-TH', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }); }
   function escapeHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function exportCsv(filename, rows) {
@@ -108,9 +115,9 @@ var UI = (function () {
   function printHeaderHtml(title, opts) {
     opts = opts || {};
     var brandBlock = opts.noLogo
-      ? '<div class="print-doc-brand"><b>CK Daily</b><span>by IHC-Central Kitchen</span></div>'
+      ? '<div class="print-doc-brand"><b>CK Daily</b><span>by ihc - Central Kitchen</span></div>'
       : '<div class="print-doc-head-row"><img src="' + opts.logoSrc + '" class="print-doc-logo" alt="logo">' +
-        '<div class="print-doc-brand"><b>CK Daily</b><span>by IHC-Central Kitchen</span></div></div>';
+        '<div class="print-doc-brand"><b>CK Daily</b><span>by ihc - Central Kitchen</span></div></div>';
     return '<div class="print-doc-header">' + brandBlock +
       '<h2 class="print-doc-title">' + escapeHtml(title) + '</h2>' +
       '<hr class="print-doc-rule">' +
@@ -153,7 +160,7 @@ var UI = (function () {
     window.print();
     setTimeout(cleanup, 5000); // เผื่อเบราว์เซอร์ไม่ยิง afterprint (บาง browser/บาง OS)
   }
-  return { toast: toast, money: money, loading: loading, fmtTime: fmtTime, escapeHtml: escapeHtml, exportCsv: exportCsv, modal: modal, statusLabel: statusLabel, printHeaderHtml: printHeaderHtml, printWithHeader: printWithHeader, sortRows: sortRows, wireSortHeaders: wireSortHeaders, makeTableSortable: makeTableSortable };
+  return { toast: toast, money: money, loading: loading, fmtTime: fmtTime, fmtDate: fmtDate, fmtDateRange: fmtDateRange, escapeHtml: escapeHtml, exportCsv: exportCsv, modal: modal, statusLabel: statusLabel, printHeaderHtml: printHeaderHtml, printWithHeader: printWithHeader, sortRows: sortRows, wireSortHeaders: wireSortHeaders, makeTableSortable: makeTableSortable };
 })();
 
 var Views = {};

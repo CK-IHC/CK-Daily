@@ -34,7 +34,7 @@ function setupDatabase() {
 
 function seedSettings_() {
   var defaults = [
-    ['shop_name', 'CK Daily by IHC-Central Kitchen', 'ชื่อร้าน'],
+    ['shop_name', 'CK Daily by ihc - Central Kitchen', 'ชื่อร้าน'],
     ['vat_rate', '7', 'อัตรา VAT (%)'],
     ['delivery_fee', '0', 'ค่าส่งมาตรฐาน (บาท)'],
     ['promptpay_id', '', 'เบอร์/เลขบัตร PromptPay (ใส่เองภายหลัง)'],

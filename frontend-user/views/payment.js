@@ -36,6 +36,7 @@ Views.payment = function (container, params) {
       '<div class="container">' +
         '<h2 style="margin:8px 0 4px">ชำระเงิน — ออเดอร์ #' + UI.escapeHtml(order.order_no) + '</h2>' +
         '<div id="printArea">' +
+          (order.pickup_date ? '<div class="summary-row"><span class="muted">วันรับสินค้า</span><b>' + UI.fmtDate(order.pickup_date) + '</b></div>' : '') +
           '<div class="section-title">รายการสั่งซื้อ</div>' +
           (order.items || []).map(function (i) {
             return '<div class="cart-item"><div class="thumb">' + (i.is_frozen ? Icon('snowflake', 16, 'color:#2563eb') : '🍱') + '</div>' +
@@ -148,10 +149,10 @@ Views.payment = function (container, params) {
     snap.innerHTML =
       '<div style="display:flex;align-items:center;gap:10px;margin-bottom:18px">' +
         '<div style="width:46px;height:46px;border-radius:10px;background:linear-gradient(135deg,#fb923c,#c2410c);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:18px">CK</div>' +
-        '<div><div style="font-weight:800;font-size:18px">CK Daily</div><div style="font-size:12.5px;color:#666">by IHC-Central Kitchen</div></div>' +
+        '<div><div style="font-weight:800;font-size:18px">CK Daily</div><div style="font-size:12.5px;color:#666">by ihc - Central Kitchen</div></div>' +
       '</div>' +
       '<div style="font-size:23px;font-weight:800;margin-bottom:3px">' + (alreadyPaid ? 'ใบเสร็จรับเงิน #' : 'ใบสรุปคำสั่งซื้อ #') + UI.escapeHtml(order.order_no) + '</div>' +
-      '<div style="font-size:13.5px;color:#666;margin-bottom:16px">' + UI.fmtTime(order.placed_at) + '</div>' +
+      '<div style="font-size:13.5px;color:#666;margin-bottom:16px">' + UI.fmtTime(order.placed_at) + (order.pickup_date ? '<br><b style="color:#1a1a1f">วันรับสินค้า: ' + UI.fmtDate(order.pickup_date) + '</b>' : '') + '</div>' +
       '<div style="border-top:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb;padding:10px 0;margin-bottom:14px">' +
         (order.items || []).map(function (i) {
           return '<div style="display:flex;justify-content:space-between;padding:6px 0;font-size:15px">' +
