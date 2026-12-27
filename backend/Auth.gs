@@ -77,25 +77,7 @@ function authVerifyOtp(payload) {
 
   updateRowAt('OTP', otpRow.__row, { is_used: true });
 
-  var user = findOne('Users', function (r) { return normalizePhone_(r.phone) === phone; });
-  var isNewUser = false;
-  if (!user) {
-    isNewUser = true;
-    user = insertRow('Users', {
-      user_id: genId('USR'),
-      phone: phone,
-      name: '',
-      role: 'customer',
-      points: 0,
-      tier: 'bronze',
-      default_address: '',
-      status: 'active',
-      last_login_at: fmtDateTime(new Date())
-    });
-  } else {
-    if (user.status === 'suspended') throw new ApiError('E_FORBIDDEN', 'บัญชีนี้ถูกระงับการใช้งาน');
-    updateRowAt('Users', user.__row, { last_login_at: fmtDateTime(new Date()) });
-  }
+  var login = loginOrSignup_(phone), user = login.user, isNewUser = login.isNew;
 
   var token = Utilities.getUuid();
   var issuedAt = new Date();
@@ -133,25 +115,7 @@ function authLoginByPhone(payload) {
     throw new ApiError('E_INVALID_PAYLOAD', 'รูปแบบเบอร์โทรไม่ถูกต้อง', 'phone');
   }
 
-  var user = findOne('Users', function (r) { return normalizePhone_(r.phone) === phone; });
-  var isNewUser = false;
-  if (!user) {
-    isNewUser = true;
-    user = insertRow('Users', {
-      user_id: genId('USR'),
-      phone: phone,
-      name: '',
-      role: 'customer',
-      points: 0,
-      tier: 'bronze',
-      default_address: '',
-      status: 'active',
-      last_login_at: fmtDateTime(new Date())
-    });
-  } else {
-    if (user.status === 'suspended') throw new ApiError('E_FORBIDDEN', 'บัญชีนี้ถูกระงับการใช้งาน');
-    user = updateRowAt('Users', user.__row, { last_login_at: fmtDateTime(new Date()) });
-  }
+  var login = loginOrSignup_(phone), user = login.user, isNewUser = login.isNew;
 
   var token = Utilities.getUuid();
   var issuedAt = new Date();
@@ -171,6 +135,29 @@ function authLoginByPhone(payload) {
   return ok({ token: token, is_new_user: isNewUser, user: publicUser_(user) }, 'เข้าสู่ระบบสำเร็จ');
 }
 
+/**
+ * หาบัญชีจากเบอร์ หรือสมัครใหม่ให้ถ้ายังไม่มี — ใช้ร่วมกันทุกช่องทาง login
+ * เบอร์ที่แอดมินลบแบบ "ห้ามสมัครใหม่" (แถวที่ลบแล้วมี status = blocked) สมัครกลับเข้ามาเองไม่ได้
+ */
+function loginOrSignup_(phone) {
+  var samePhone = findAll('Users', function (r) { return normalizePhone_(r.phone) === phone; }, true);
+  var user = samePhone.filter(function (r) { return !boolFrom(r.is_deleted); })[0];
+  if (user) {
+    if (user.status === 'suspended') throw new ApiError('E_FORBIDDEN', 'บัญชีนี้ถูกระงับการใช้งาน');
+    return { user: updateRowAt('Users', user.__row, { last_login_at: fmtDateTime(new Date()) }), isNew: false };
+  }
+  if (samePhone.some(isSignupBlocked_)) {
+    throw new ApiError('E_FORBIDDEN', 'เบอร์นี้ถูกลบออกจากระบบแล้ว ไม่สามารถสมัครใหม่ได้ กรุณาติดต่อผู้ดูแลร้าน');
+  }
+  return {
+    user: insertRow('Users', {
+      user_id: genId('USR'), phone: phone, name: '', role: 'customer', points: 0, tier: 'bronze',
+      default_address: '', status: 'active', last_login_at: fmtDateTime(new Date())
+    }),
+    isNew: true
+  };
+}
+
 function publicUser_(user) {
   return {
     user_id: user.user_id,
@@ -178,7 +165,7 @@ function publicUser_(user) {
     name: user.name,
     role: user.role,
     points: numFrom(user.points),
-    tier: user.tier,
+    tier: tierOf_(user),
     default_address: user.default_address,
     department: user.department || '',
     avatar_url: user.avatar_url || '',

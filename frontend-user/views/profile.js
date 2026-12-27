@@ -3,9 +3,16 @@
  */
 Views.profile = function (container) {
   var user = State.user;
-  var tierLabel = { bronze: '🥉 Bronze', silver: '🥈 Silver', gold: '🥇 Gold' }[user.tier] || user.tier;
+  function pointsText_() {
+    return user.points + ' แต้ม · ' + ({ bronze: '🥉 Bronze', silver: '🥈 Silver', gold: '🥇 Gold' }[user.tier] || user.tier);
+  }
 
   render();
+  // อัปเดตเฉพาะป้ายแต้ม ไม่วาดหน้าใหม่ กันข้อความที่ลูกค้ากำลังพิมพ์หาย
+  Router.refreshUser().then(function () {
+    var chip = document.getElementById('profilePoints');
+    if (chip && State.user) { user = State.user; chip.textContent = pointsText_(); }
+  });
 
   function render() {
     container.innerHTML =
@@ -19,7 +26,7 @@ Views.profile = function (container) {
         '<input type="file" id="avatarInput" accept="image/*" style="display:none">' +
         '<h3 style="margin:0">' + UI.escapeHtml(user.name || '-') + '</h3>' +
         '<p style="color:var(--text-muted);margin:2px 0">' + UI.escapeHtml(user.phone) + '</p>' +
-        '<div class="points-chip" style="display:inline-block">' + user.points + ' แต้ม · ' + tierLabel + '</div>' +
+        '<div class="points-chip" id="profilePoints" style="display:inline-block">' + pointsText_() + '</div>' +
         '<div style="margin-top:10px;font-size:13px;color:var(--text-muted)">ยอดใช้จ่ายรวม <b id="totalSpendVal" style="color:var(--text)">...</b></div>' +
       '</div>' +
       '<div class="container">' +

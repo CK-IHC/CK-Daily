@@ -2,10 +2,120 @@
  * UserService.gs — admin.users.* (จัดการผู้ใช้/role, ระงับบัญชี) — เฉพาะ admin เท่านั้น (RBAC §9)
  */
 
-function publicUserAdmin_(u) {
+var TIERS_ = ['bronze', 'silver', 'gold'];
+
+/** ===================== Tier / แต้ม ===================== */
+/** แต้มขั้นต่ำของแต่ละ Tier (แก้ได้จากหน้าผู้ใช้งาน/ตั้งค่า) */
+function tierRules_() {
+  return {
+    silver: Number(getSetting('tier_silver_min', '')) || 500,
+    gold: Number(getSetting('tier_gold_min', '')) || 2000
+  };
+}
+
+/** Tier ที่ใช้จริง: tier_mode = manual ใช้ค่าที่แอดมินล็อกไว้ นอกนั้นคำนวณจากแต้มปัจจุบันเสมอ (เปลี่ยนเกณฑ์แล้วมีผลทันทีทุกคน) */
+function tierOf_(u, rules) {
+  if (u.tier_mode === 'manual' && TIERS_.indexOf(u.tier) > -1) return u.tier;
+  rules = rules || tierRules_();
+  var points = numFrom(u.points);
+  return points >= rules.gold ? 'gold' : (points >= rules.silver ? 'silver' : 'bronze');
+}
+
+/**
+ * แก้แต้มภายใต้ Lock (อ่าน-คำนวณ-เขียน) กันแอดมินปรับแต้มพร้อมกับออเดอร์สำเร็จแล้วยอดหาย
+ * compute(แต้มเดิม) → แต้มใหม่, extra = คอลัมน์อื่นที่บันทึกพร้อมกัน — คืน {before, after} หรือ null ถ้าไม่พบผู้ใช้
+ */
+function changeUserPoints_(userId, compute, extra) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) throw new ApiError('E_SERVER', 'ระบบกำลังทำรายการอื่นอยู่ กรุณาลองใหม่อีกครั้ง');
+  try {
+    var user = findOne('Users', function (u) { return u.user_id === userId; }, true);
+    if (!user) return null;
+    var patch = extra || {};
+    patch.points = compute(numFrom(user.points));
+    patch.tier = tierOf_({ points: patch.points, tier: patch.tier || user.tier, tier_mode: patch.tier_mode || user.tier_mode });
+    return { before: user, after: updateRowAt('Users', user.__row, patch) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * แอดมินปรับแต้ม/Tier รายคน: points_op = add | deduct | set (ไม่ส่ง = ไม่แตะแต้ม), points_value,
+ * tier = auto | bronze | silver | gold (ไม่ส่ง = ไม่แตะ Tier), reason = เหตุผล (เก็บใน AuditLog)
+ */
+function adminUsersUpdateLoyalty(payload, token) {
+  var auth = requireRole(token, ['admin']);
+  requireFields(payload, ['user_id']);
+  var op = payload.points_op || '', value = Number(payload.points_value);
+  if (op) {
+    if (['add', 'deduct', 'set'].indexOf(op) === -1) throw new ApiError('E_INVALID_PAYLOAD', 'รูปแบบการปรับแต้มไม่ถูกต้อง', 'points_op');
+    if (payload.points_value === '' || Math.floor(value) !== value || value < 0 || value > 10000000) {
+      throw new ApiError('E_INVALID_PAYLOAD', 'จำนวนแต้มต้องเป็นเลขจำนวนเต็มตั้งแต่ 0 ขึ้นไป', 'points_value');
+    }
+  }
+  var extra = {};
+  if (payload.tier) {
+    if (payload.tier !== 'auto' && TIERS_.indexOf(payload.tier) === -1) throw new ApiError('E_INVALID_PAYLOAD', 'Tier ไม่ถูกต้อง', 'tier');
+    extra.tier_mode = payload.tier === 'auto' ? 'auto' : 'manual';
+    if (payload.tier !== 'auto') extra.tier = payload.tier;
+  }
+  var result = changeUserPoints_(payload.user_id, function (current) {
+    if (op === 'deduct' && value > current) throw new ApiError('E_INVALID_PAYLOAD', 'หักแต้มเกินที่มีอยู่ (มี ' + current + ' แต้ม)', 'points_value');
+    return op === 'add' ? current + value : op === 'deduct' ? current - value : op === 'set' ? value : current;
+  }, extra);
+  if (!result) throw new ApiError('E_INVALID_PAYLOAD', 'ไม่พบผู้ใช้', 'user_id');
+  var before = publicUserAdmin_(result.before), after = publicUserAdmin_(result.after);
+  writeAudit(auth.user.user_id, auth.user.role, 'update_loyalty', 'User', payload.user_id,
+    { points: before.points, tier: before.tier, tier_mode: before.tier_mode },
+    { points: after.points, tier: after.tier, tier_mode: after.tier_mode, reason: String(payload.reason || '').slice(0, 200) });
+  return ok(after, 'บันทึกแต้ม/Tier แล้ว');
+}
+
+/** ===================== ผู้ใช้ที่ลบแล้ว ===================== */
+function isSignupBlocked_(u) { return boolFrom(u.is_deleted) && u.status === 'blocked'; }
+
+/** ตั้งว่าเบอร์นี้สมัครใหม่เองได้หรือไม่ — ปรับทุกแถวที่ลบแล้วของเบอร์นี้ให้ตรงกัน (เบอร์เดียวอาจถูกลบมาแล้วหลายครั้ง) */
+function setSignupBlocked_(phone, blocked) {
+  findAll('Users', function (u) { return boolFrom(u.is_deleted) && normalizePhone_(u.phone) === phone; }, true).forEach(function (u) {
+    if (isSignupBlocked_(u) !== blocked) updateRowAt('Users', u.__row, { status: blocked ? 'blocked' : 'deleted' });
+  });
+}
+
+function findDeletedUserOrThrow_(userId) {
+  var user = findOne('Users', function (u) { return u.user_id === userId && boolFrom(u.is_deleted); }, true);
+  if (!user) throw new ApiError('E_INVALID_PAYLOAD', 'ไม่พบผู้ใช้ที่ลบแล้ว', 'user_id');
+  return user;
+}
+
+function adminUsersSetSignupBlocked(payload, token) {
+  var auth = requireRole(token, ['admin']);
+  requireFields(payload, ['user_id']);
+  var user = findDeletedUserOrThrow_(payload.user_id), blocked = boolFrom(payload.blocked);
+  setSignupBlocked_(normalizePhone_(user.phone), blocked);
+  writeAudit(auth.user.user_id, auth.user.role, 'set_signup_blocked', 'User', payload.user_id, null, { blocked: blocked });
+  return ok({ signup_blocked: blocked }, blocked ? 'ห้ามเบอร์นี้สมัครใหม่แล้ว' : 'อนุญาตให้เบอร์นี้สมัครใหม่แล้ว');
+}
+
+/** กู้คืนบัญชีที่ลบไป พร้อมแต้ม/Tier/ประวัติเดิม */
+function adminUsersRestore(payload, token) {
+  var auth = requireRole(token, ['admin']);
+  requireFields(payload, ['user_id']);
+  var user = findDeletedUserOrThrow_(payload.user_id), phone = normalizePhone_(user.phone);
+  if (findOne('Users', function (u) { return normalizePhone_(u.phone) === phone; })) {
+    throw new ApiError('E_INVALID_PAYLOAD', 'เบอร์นี้มีบัญชีใหม่ที่ใช้งานอยู่แล้ว กู้คืนบัญชีเดิมไม่ได้');
+  }
+  setSignupBlocked_(phone, false);
+  var updated = updateRowAt('Users', user.__row, { is_deleted: false, status: 'active' });
+  writeAudit(auth.user.user_id, auth.user.role, 'restore', 'User', payload.user_id, null, null);
+  return ok(publicUserAdmin_(updated), 'กู้คืนบัญชีแล้ว');
+}
+
+function publicUserAdmin_(u, rules) {
   return {
     user_id: u.user_id, phone: normalizePhone_(u.phone), name: u.name, role: u.role, points: numFrom(u.points),
-    tier: u.tier, default_address: u.default_address, department: u.department || '', status: u.status, last_login_at: u.last_login_at,
+    tier: tierOf_(u, rules), tier_mode: u.tier_mode === 'manual' ? 'manual' : 'auto', is_deleted: boolFrom(u.is_deleted), signup_blocked: isSignupBlocked_(u),
+    default_address: u.default_address, department: u.department || '', status: u.status, last_login_at: u.last_login_at,
     created_at: u.created_at
   };
 }
@@ -13,14 +123,16 @@ function publicUserAdmin_(u) {
 function adminUsersList(payload, token) {
   requireRole(token, ['admin']);
   payload = payload || {};
+  var wantDeleted = boolFrom(payload.deleted);
   var rows = findAll('Users', function (u) {
+    if (boolFrom(u.is_deleted) !== wantDeleted) return false;
     if (payload.role && u.role !== payload.role) return false;
     if (payload.search) {
       var q = String(payload.search).toLowerCase();
       return normalizePhone_(u.phone).indexOf(q) > -1 || String(u.name).toLowerCase().indexOf(q) > -1;
     }
     return true;
-  }).sort(function (a, b) { return toDate(b.created_at) - toDate(a.created_at); });
+  }, true).sort(function (a, b) { return toDate(b.created_at) - toDate(a.created_at); });
 
   // สรุปยอดใช้จ่ายรวมของลูกค้าแต่ละคน (ไม่นับออเดอร์ที่ยกเลิก) — join จาก Orders ครั้งเดียวแทนวนคิวรีทีละคน
   var spendByUser_ = {};
@@ -28,8 +140,9 @@ function adminUsersList(payload, token) {
     spendByUser_[o.user_id] = (spendByUser_[o.user_id] || 0) + numFrom(o.grand_total);
   });
 
+  var rules = tierRules_();
   return ok(rows.map(function (u) {
-    var d = publicUserAdmin_(u);
+    var d = publicUserAdmin_(u, rules);
     d.total_spend = round2(spendByUser_[u.user_id] || 0);
     return d;
   }));
@@ -41,8 +154,9 @@ function adminUsersCreate(payload, token) {
   requireFields(payload, ['phone']);
   var phone = String(payload.phone).trim();
   if (!isValidThaiPhone(phone)) throw new ApiError('E_INVALID_PAYLOAD', 'รูปแบบเบอร์โทรไม่ถูกต้อง', 'phone');
-  var existing = findOne('Users', function (u) { return normalizePhone_(u.phone) === phone; }, true);
+  var existing = findOne('Users', function (u) { return normalizePhone_(u.phone) === phone; });
   if (existing) throw new ApiError('E_INVALID_PAYLOAD', 'มีผู้ใช้เบอร์นี้อยู่แล้ว', 'phone');
+  setSignupBlocked_(phone, false); // แอดมินเพิ่มเองโดยตั้งใจ = ปลดการห้ามสมัครของเบอร์ที่เคยลบไว้
   var role = ['customer', 'staff', 'manager', 'admin'].indexOf(payload.role) > -1 ? payload.role : 'customer';
   var user = insertRow('Users', {
     user_id: genId('USR'), phone: phone, name: String(payload.name || '').slice(0, 100), role: role,
@@ -97,8 +211,11 @@ function adminUsersDelete(payload, token) {
   var user = findOne('Users', function (u) { return u.user_id === payload.user_id; }, true);
   if (!user) throw new ApiError('E_INVALID_PAYLOAD', 'ไม่พบผู้ใช้', 'user_id');
   softDelete('Users', 'user_id', payload.user_id);
+  // ค่าเริ่มต้น = ห้ามสมัครใหม่ด้วยเบอร์เดิม เว้นแต่แอดมินเลือกอนุญาตตอนลบ
+  var blocked = !boolFrom(payload.allow_signup);
+  setSignupBlocked_(normalizePhone_(user.phone), blocked);
   findAll('Sessions', function (s) { return s.user_id === payload.user_id; }, true)
     .forEach(function (s) { updateRowAt('Sessions', s.__row, { revoked: true }); });
-  writeAudit(auth.user.user_id, auth.user.role, 'delete', 'User', payload.user_id, null, null);
-  return ok(null, 'ลบผู้ใช้แล้ว');
+  writeAudit(auth.user.user_id, auth.user.role, 'delete', 'User', payload.user_id, null, { signup_blocked: blocked });
+  return ok({ signup_blocked: blocked }, 'ลบผู้ใช้แล้ว');
 }

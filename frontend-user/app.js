@@ -176,14 +176,25 @@ var Router = (function () {
     });
   }
 
+  /** แต้ม/Tier ในเครื่องเป็นค่าตอน login — ดึงค่าล่าสุดทุกครั้งที่เปิดแอป และเด้งออกถ้าบัญชีถูกลบ/ระงับไปแล้ว */
+  function refreshUser() {
+    if (!State.isLoggedIn()) return Promise.resolve();
+    return Api.call('auth.me').then(function (user) {
+      State.updateUser(user);
+      var chip = document.getElementById('pointsChip');
+      if (chip) chip.textContent = user.points + ' แต้ม';
+    }).catch(function () { if (!State.isLoggedIn()) render(); });
+  }
+
   function start() {
     container = document.getElementById('app');
+    refreshUser();
     window.addEventListener('hashchange', render);
     if (!location.hash) { location.hash = '#/home'; return; } // hashchange จะยิง render() เอง กันเรนเดอร์ซ้ำสองครั้ง
     render();
   }
 
-  return { start: start, render: render };
+  return { start: start, render: render, refreshUser: refreshUser };
 })();
 
 Views.notFound = function (container) {

@@ -382,14 +382,10 @@ function transitionOrderStatus_(order, toStatus, auth, cancelReason) {
 }
 
 function awardLoyaltyPoints_(order) {
-  var user = findOne('Users', function (u) { return u.user_id === order.user_id; }, true);
-  if (!user) return;
   var rate = numFrom(getSetting('points_per_baht', '0.01'));
   var earned = Math.floor(numFrom(order.grand_total) * rate);
   if (earned <= 0) return;
-  var newPoints = numFrom(user.points) + earned;
-  var tier = newPoints >= 2000 ? 'gold' : (newPoints >= 500 ? 'silver' : 'bronze');
-  updateRowAt('Users', user.__row, { points: newPoints, tier: tier });
+  changeUserPoints_(order.user_id, function (current) { return current + earned; });
 }
 
 /** ===================== Admin: Orders ===================== */

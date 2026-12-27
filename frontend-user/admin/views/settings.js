@@ -3,7 +3,7 @@
  */
 var SETTINGS_LABELS_ = {
   shop_name: 'ชื่อร้าน', delivery_fee: 'ค่าส่งมาตรฐาน (บาท)', promptpay_id: 'เบอร์/เลขบัตร PromptPay',
-  open_hours: 'เวลาเปิด-ปิดร้าน', points_per_baht: 'อัตราแต้มสะสมต่อบาท', line_notify_admin_token: 'LINE Notify Token (แจ้งเตือนแอดมิน)',
+  open_hours: 'เวลาเปิด-ปิดร้าน', points_per_baht: 'อัตราแต้มสะสมต่อบาท', tier_silver_min: 'แต้มขั้นต่ำ Tier Silver', tier_gold_min: 'แต้มขั้นต่ำ Tier Gold', line_notify_admin_token: 'LINE Notify Token (แจ้งเตือนแอดมิน)',
   admin_alert_email: 'อีเมลรับสรุปยอดขาย/แจ้งสต็อกต่ำ', otp_dev_mode: 'โหมดทดสอบ OTP (true/false)', low_stock_check_hour: 'ชั่วโมงเช็คสต็อกต่ำ (0-23)',
   daily_summary_hour: 'ชั่วโมงส่งสรุปยอดขาย (0-23)'
 };

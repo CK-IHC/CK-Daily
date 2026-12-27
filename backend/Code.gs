@@ -105,6 +105,9 @@ var ROUTES = {
   'admin.users.updateRole': function (p, t) { return adminUsersUpdateRole(p, t); },
   'admin.users.setStatus': function (p, t) { return adminUsersSetStatus(p, t); },
   'admin.users.delete': function (p, t) { return adminUsersDelete(p, t); },
+  'admin.users.restore': function (p, t) { return adminUsersRestore(p, t); },
+  'admin.users.setSignupBlocked': function (p, t) { return adminUsersSetSignupBlocked(p, t); },
+  'admin.users.updateLoyalty': function (p, t) { return adminUsersUpdateLoyalty(p, t); },
 
   'admin.reports.salesByTime': function (p, t) { return adminReportsSalesByTime(p, t); },
   'admin.reports.topProducts': function (p, t) { return adminReportsTopProducts(p, t); },

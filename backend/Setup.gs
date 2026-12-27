@@ -41,6 +41,8 @@ function seedSettings_() {
     ['payment_qr_url', '', 'รูป QR ชำระเงินของร้าน (อัปโหลดจากหน้าตั้งค่า)'],
     ['open_hours', '08:00-18:00', 'เวลาเปิด-ปิดร้าน'],
     ['points_per_baht', '0.01', 'อัตราแต้มสะสมต่อ 1 บาท'],
+    ['tier_silver_min', '500', 'แต้มขั้นต่ำของ Tier Silver'],
+    ['tier_gold_min', '2000', 'แต้มขั้นต่ำของ Tier Gold'],
     ['line_token', '', 'LINE Notify token (ใส่เองภายหลัง)'],
     ['line_notify_admin_token', '', 'LINE token แจ้งเตือนแอดมิน'],
     ['admin_alert_email', '', 'อีเมลรับสรุปยอดขาย/แจ้งสต็อกต่ำ'],

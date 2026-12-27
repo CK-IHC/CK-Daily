@@ -4,7 +4,7 @@
  */
 
 var SHEET_SCHEMAS = {
-  Users: ['user_id', 'phone', 'name', 'role', 'points', 'tier', 'default_address', 'status', 'last_login_at', 'created_at', 'updated_at', 'is_deleted', 'department', 'avatar_url'],
+  Users: ['user_id', 'phone', 'name', 'role', 'points', 'tier', 'default_address', 'status', 'last_login_at', 'created_at', 'updated_at', 'is_deleted', 'department', 'avatar_url', 'tier_mode'],
   OTP: ['otp_id', 'phone', 'otp_code', 'ref_code', 'expires_at', 'attempts', 'is_used', 'created_at'],
   Sessions: ['token', 'user_id', 'role', 'device_info', 'issued_at', 'expires_at', 'revoked'],
   Categories: ['category_id', 'name', 'sort_order', 'icon', 'color', 'is_active', 'created_at', 'updated_at', 'is_deleted'],
