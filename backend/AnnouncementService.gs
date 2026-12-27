@@ -7,22 +7,16 @@ var ANNOUNCEMENT_SIZES_ = ['small', 'medium', 'large'];
 
 function publicAnnouncement_(a) {
   return {
-    announcement_id: a.announcement_id, text: a.text, link_url: a.link_url || '', image_url: a.image_url || '',
+    announcement_id: a.announcement_id, text: String(a.text === undefined || a.text === null ? '' : a.text), link_url: a.link_url || '', image_url: a.image_url || '',
     size: ANNOUNCEMENT_SIZES_.indexOf(a.size) > -1 ? a.size : 'medium', sort_order: numFrom(a.sort_order),
-    is_active: boolFrom(a.is_active), start_at: a.start_at || '', end_at: a.end_at || '',
+    is_active: boolFrom(a.is_active), start_at: ymd_(a.start_at), end_at: ymd_(a.end_at),
     created_at: a.created_at, updated_at: a.updated_at
   };
 }
 
 /** ===================== ลูกค้า: ดึงประกาศที่กำลังแสดงผลอยู่ ===================== */
 function catalogGetActiveAnnouncements() {
-  var now = new Date();
-  var rows = findAll('Announcements', function (a) {
-    if (!boolFrom(a.is_active)) return false;
-    if (a.start_at && toDate(a.start_at) > now) return false;
-    if (a.end_at && toDate(a.end_at) < now) return false;
-    return true;
-  }).sort(function (x, y) { return numFrom(x.sort_order) - numFrom(y.sort_order); });
+  var rows = findAll('Announcements', isShowingToday_).sort(function (x, y) { return numFrom(x.sort_order) - numFrom(y.sort_order); });
   return ok(rows.map(publicAnnouncement_));
 }
 
@@ -35,10 +29,11 @@ function adminAnnouncementsList(payload, token) {
 
 function adminAnnouncementsCreate(payload, token) {
   var auth = requireRole(token, ['manager', 'admin']);
-  requireFields(payload, ['text']);
+  if (!payload.text && !payload.image_url) throw new ApiError('E_INVALID_PAYLOAD', 'กรุณากรอกข้อความหรือใส่รูปประกาศอย่างน้อยหนึ่งอย่าง', 'text');
+  assertDateRange_(payload.start_at, payload.end_at);
   if (payload.size && ANNOUNCEMENT_SIZES_.indexOf(payload.size) === -1) throw new ApiError('E_INVALID_PAYLOAD', 'ขนาดไม่ถูกต้อง', 'size');
   var obj = {
-    announcement_id: genId('ANN'), text: String(payload.text).slice(0, 500), link_url: String(payload.link_url || '').slice(0, 500),
+    announcement_id: genId('ANN'), text: String(payload.text || '').slice(0, 500), link_url: String(payload.link_url || '').slice(0, 500),
     image_url: payload.image_url || '', size: payload.size || 'medium', sort_order: numFrom(payload.sort_order, 0),
     is_active: payload.is_active !== undefined ? boolFrom(payload.is_active) : true,
     start_at: payload.start_at || '', end_at: payload.end_at || ''
@@ -51,6 +46,7 @@ function adminAnnouncementsCreate(payload, token) {
 function adminAnnouncementsUpdate(payload, token) {
   var auth = requireRole(token, ['manager', 'admin']);
   requireFields(payload, ['announcement_id']);
+  assertDateRange_(payload.start_at, payload.end_at);
   if (payload.size && ANNOUNCEMENT_SIZES_.indexOf(payload.size) === -1) throw new ApiError('E_INVALID_PAYLOAD', 'ขนาดไม่ถูกต้อง', 'size');
   var patch = {};
   ['text', 'link_url', 'image_url', 'size', 'start_at', 'end_at'].forEach(function (f) { if (payload[f] !== undefined) patch[f] = payload[f]; });

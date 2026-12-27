@@ -221,9 +221,9 @@ function adminProductsDelete(payload, token) {
 }
 
 /**
- * raw=true: คืนลิงก์ไฟล์ตรง (uc?export=view) แทน thumbnail — จำเป็นสำหรับ GIF ที่ต้องการให้เล่นภาพเคลื่อนไหว
- * และ SVG (thumbnail endpoint ของ Drive แปลงเป็นภาพนิ่ง/แรสเตอร์เสมอ ทำให้ GIF หยุดขยับและ SVG เสียความคมชัด)
- * ใช้เฉพาะจุดที่จำเป็นจริงๆ เพราะไฟล์ใหญ่มากอาจเจอหน้าเตือนไวรัสของ Drive ได้ (ปกติไม่เจอกับรูปขนาดปกติ)
+ * raw=true: ถ้าเป็น GIF คืนลิงก์ไฟล์ต้นฉบับ (lh3) แทน thumbnail ซึ่งแปลงเป็นภาพนิ่ง — ห้ามใช้ uc?export=view
+ * เพราะ Google บล็อกการฝังลิงก์แบบนั้นใน <img> แล้ว (สาเหตุที่รูปแบนเนอร์ไม่ขึ้น) ถ้า lh3 โหลดไม่ได้
+ * frontend (UI.imgTag/UI.wireImages) จะสลับไปใช้ thumbnail ให้เอง
  */
 function uploadImageToDrive_(base64, fileName, prefix, folderId, folderName, raw) {
   var m = /^data:(.+);base64,(.+)$/.exec(base64);
@@ -236,7 +236,7 @@ function uploadImageToDrive_(base64, fileName, prefix, folderId, folderName, raw
   var folder = folderId ? DriveApp.getFolderById(folderId) : getOrCreateDriveFolder_(folderName || 'CK Daily - Product Images');
   var file = folder.createFile(blob);
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-  if (raw) return 'https://drive.google.com/uc?export=view&id=' + file.getId();
+  if (raw && contentType === 'image/gif') return 'https://lh3.googleusercontent.com/d/' + file.getId() + '=s0';
   // ใช้ URL แบบ thumbnail แทน uc?id= — ฝังเป็น <img> ได้เสถียรกว่ามาก (uc?id= มักโดนหน้าเตือนไวรัส/redirect บล็อกไม่โหลดรูป)
   return 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w1600';
 }

@@ -18,6 +18,61 @@ var UI = (function () {
     if (p.length !== 3 || !p[0] || !p[1] || !p[2]) return '';
     return new Date(p[0], p[1] - 1, p[2]).toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short', year: '2-digit' });
   }
+  /**
+   * แท็ก <img> ที่ทนกับลิงก์รูป Google Drive: ลิงก์แบบเก่า (uc?export=view) ถูก Google บล็อกไม่ให้ฝังในหน้าเว็บแล้ว
+   * จึงแปลงเป็นลิงก์ lh3 และเตรียม thumbnail ไว้เป็นตัวสำรอง — ต้องเรียก wireImages(root) หลังใส่ลงหน้าเสมอ
+   */
+  function imgTag(url, attrs) {
+    var m = /drive\.google\.com\/uc\?(?:.*&)?id=([\w-]+)/.exec(url || '') || /lh3\.googleusercontent\.com\/d\/([\w-]+)/.exec(url || '');
+    return '<img src="' + escapeHtml(m ? 'https://lh3.googleusercontent.com/d/' + m[1] + '=s0' : url) + '"' +
+      (m ? ' data-alt-src="https://drive.google.com/thumbnail?id=' + m[1] + '&amp;sz=w1600"' : '') + ' ' + (attrs || '') + '>';
+  }
+  /** โหลดรูปหลักไม่ได้ → ลองลิงก์สำรอง, ไม่ได้อีก → onFail(img) */
+  function wireImages(root, onFail) {
+    root.querySelectorAll('img').forEach(function (img) {
+      img.addEventListener('error', function () {
+        var alt = img.getAttribute('data-alt-src');
+        if (alt) { img.removeAttribute('data-alt-src'); img.src = alt; }
+        else if (onFail) onFail(img);
+      });
+    });
+  }
+  /**
+   * เตรียมรูปก่อนอัปโหลด: ย่อให้กว้างไม่เกิน maxW (อัปโหลดเร็วขึ้นมาก) และแปลง SVG เป็น PNG เพราะ Drive แสดง SVG ในหน้าเว็บไม่ได้
+   * GIF ส่งไฟล์เดิมเสมอเพื่อให้ยังขยับได้
+   */
+  function prepareImage(file, maxW) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error('อ่านไฟล์ไม่สำเร็จ')); };
+      reader.onload = function () {
+        if (file.type === 'image/gif') { resolve(reader.result); return; }
+        var img = new Image();
+        img.onerror = function () { reject(new Error('เปิดไฟล์รูปนี้ไม่ได้ กรุณาใช้ไฟล์ JPG, PNG, GIF หรือ SVG')); };
+        img.onload = function () {
+          var isSvg = file.type === 'image/svg+xml', isJpg = file.type === 'image/jpeg';
+          var w = img.naturalWidth || maxW, h = img.naturalHeight || maxW / 2;
+          var scale = isSvg ? maxW / w : Math.min(1, maxW / w);
+          if (scale === 1 && (isJpg || file.type === 'image/png') && file.size < 1024 * 1024) { resolve(reader.result); return; }
+          var c = document.createElement('canvas');
+          c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          resolve(c.toDataURL(isJpg ? 'image/jpeg' : 'image/png', 0.88));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+  /** ป้ายสถานะแบนเนอร์/ประกาศตามที่ลูกค้าเห็นจริง (เปิดอยู่แต่ยังไม่ถึงวัน/หมดอายุแล้ว ต้องไม่ขึ้นว่า "เปิด" เฉยๆ) */
+  function scheduleChip(row) {
+    var d = new Date(), p = function (n) { return n < 10 ? '0' + n : n; };
+    var today = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+    var from = String(row.start_at || '').slice(0, 10), to = String(row.end_at || '').slice(0, 10);
+    var st = !row.is_active ? ['cancelled', 'ปิด'] : (to && to < today) ? ['cancelled', 'หมดอายุ'] : (from && from > today) ? ['pending', 'รอถึงวันแสดง'] : ['active', 'กำลังแสดง'];
+    return '<span class="chip ' + st[0] + '">' + st[1] + '</span>' +
+      (from || to ? '<div style="font-size:11px;color:var(--text-muted);margin-top:3px">' + (from ? fmtDate(from) : 'ทันที') + ' – ' + (to ? fmtDate(to) : 'ไม่มีกำหนด') + '</div>' : '');
+  }
   function fmtDateRange(from, to) { return from === to ? fmtDate(from) : fmtDate(from) + ' – ' + fmtDate(to); }
   function fmtTime(iso) { if (!iso) return '-'; var d = new Date(iso); return isNaN(d) ? '-' : d.toLocaleString('th-TH', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }); }
   function escapeHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -160,7 +215,7 @@ var UI = (function () {
     window.print();
     setTimeout(cleanup, 5000); // เผื่อเบราว์เซอร์ไม่ยิง afterprint (บาง browser/บาง OS)
   }
-  return { toast: toast, money: money, loading: loading, fmtTime: fmtTime, fmtDate: fmtDate, fmtDateRange: fmtDateRange, escapeHtml: escapeHtml, exportCsv: exportCsv, modal: modal, statusLabel: statusLabel, printHeaderHtml: printHeaderHtml, printWithHeader: printWithHeader, sortRows: sortRows, wireSortHeaders: wireSortHeaders, makeTableSortable: makeTableSortable };
+  return { toast: toast, imgTag: imgTag, wireImages: wireImages, prepareImage: prepareImage, scheduleChip: scheduleChip, money: money, loading: loading, fmtTime: fmtTime, fmtDate: fmtDate, fmtDateRange: fmtDateRange, escapeHtml: escapeHtml, exportCsv: exportCsv, modal: modal, statusLabel: statusLabel, printHeaderHtml: printHeaderHtml, printWithHeader: printWithHeader, sortRows: sortRows, wireSortHeaders: wireSortHeaders, makeTableSortable: makeTableSortable };
 })();
 
 var Views = {};

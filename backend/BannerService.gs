@@ -8,21 +8,14 @@ function publicBanner_(b) {
   return {
     banner_id: b.banner_id, image_url: b.image_url || '', link_url: b.link_url || '',
     sort_order: numFrom(b.sort_order), is_active: boolFrom(b.is_active),
-    start_at: b.start_at || '', end_at: b.end_at || '',
+    start_at: ymd_(b.start_at), end_at: ymd_(b.end_at),
     created_at: b.created_at, updated_at: b.updated_at
   };
 }
 
 /** ===================== ลูกค้า: ดึงแบนเนอร์ที่กำลังแสดงผลอยู่ ===================== */
 function catalogGetActiveBanners() {
-  var now = new Date();
-  var rows = findAll('Banners', function (b) {
-    if (!boolFrom(b.is_active)) return false;
-    if (!b.image_url) return false;
-    if (b.start_at && toDate(b.start_at) > now) return false;
-    if (b.end_at && toDate(b.end_at) < now) return false;
-    return true;
-  }).sort(function (x, y) { return numFrom(x.sort_order) - numFrom(y.sort_order); });
+  var rows = findAll('Banners', function (b) { return b.image_url && isShowingToday_(b); }).sort(function (x, y) { return numFrom(x.sort_order) - numFrom(y.sort_order); });
   return ok(rows.map(publicBanner_));
 }
 
@@ -36,6 +29,7 @@ function adminBannersList(payload, token) {
 function adminBannersCreate(payload, token) {
   var auth = requireRole(token, ['manager', 'admin']);
   requireFields(payload, ['image_url']);
+  assertDateRange_(payload.start_at, payload.end_at);
   var obj = {
     banner_id: genId('BNR'), image_url: payload.image_url, link_url: String(payload.link_url || '').slice(0, 500),
     sort_order: numFrom(payload.sort_order, 0), is_active: payload.is_active !== undefined ? boolFrom(payload.is_active) : true,
@@ -49,6 +43,7 @@ function adminBannersCreate(payload, token) {
 function adminBannersUpdate(payload, token) {
   var auth = requireRole(token, ['manager', 'admin']);
   requireFields(payload, ['banner_id']);
+  assertDateRange_(payload.start_at, payload.end_at);
   var patch = {};
   ['image_url', 'link_url', 'start_at', 'end_at'].forEach(function (f) { if (payload[f] !== undefined) patch[f] = payload[f]; });
   if (payload.sort_order !== undefined) patch.sort_order = numFrom(payload.sort_order);
@@ -68,7 +63,7 @@ function adminBannersDelete(payload, token) {
 
 /**
  * อัปโหลดรูป/ไฟล์แบนเนอร์ — คืน image_url ให้ frontend เก็บไว้ใช้ตอน create/update (ไม่ผูกกับแบนเนอร์ใดจนกว่าจะบันทึก)
- * ใช้ raw=true เสมอ (ไม่ใช่ thumbnail) เพื่อให้ไฟล์ GIF เล่นภาพเคลื่อนไหวได้จริงบนหน้าร้าน และ SVG ไม่ถูกแปลงเป็นภาพนิ่ง
+ * raw=true เพื่อให้ไฟล์ GIF เล่นภาพเคลื่อนไหวได้ (ไฟล์ชนิดอื่นใช้ลิงก์ thumbnail แบบเดียวกับรูปสินค้า)
  */
 function adminBannersUploadImage(payload, token) {
   requireRole(token, ['manager', 'admin']);

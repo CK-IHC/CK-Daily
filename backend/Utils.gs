@@ -188,6 +188,16 @@ function ymd_(v) {
   return d ? Utilities.formatDate(d, TIMEZONE, 'yyyy-MM-dd') : '';
 }
 
+/** แบนเนอร์/ประกาศอยู่ในช่วงวันที่ให้แสดงหรือไม่ — นับทั้งวันแรกและวันสุดท้ายเต็มวันตามเวลาไทย (เว้นว่าง = ไม่จำกัด) */
+function isShowingToday_(row) {
+  var today = ymd_(new Date()), from = ymd_(row.start_at), to = ymd_(row.end_at);
+  return boolFrom(row.is_active) && (!from || from <= today) && (!to || today <= to);
+}
+
+function assertDateRange_(from, to) {
+  if (ymd_(from) && ymd_(to) && ymd_(from) > ymd_(to)) throw new ApiError('E_INVALID_PAYLOAD', 'วันสิ้นสุดต้องไม่อยู่ก่อนวันเริ่มแสดง', 'end_at');
+}
+
 /** ===================== Password/OTP hash (SHA-256) ===================== */
 function sha256_(text) {
   var raw = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text, Utilities.Charset.UTF_8);

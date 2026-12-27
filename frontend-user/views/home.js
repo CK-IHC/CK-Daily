@@ -53,6 +53,18 @@ Views.home = function (container) {
     }).join('') + '</div>';
   }
 
+  /** เปิดลิงก์ของแบนเนอร์/ประกาศ — แอดมินพิมพ์แค่ "www.xxx.com" ก็ใช้ได้, "#/..." = ไปหน้าในแอป, ลิงก์ชนิดแปลกๆ (เช่น javascript:) ไม่เปิด */
+  function openLink_(link) {
+    link = String(link || '').trim();
+    if (link.indexOf('#/') === 0) { location.hash = link; return; }
+    if (/^(tel|mailto|line):/i.test(link)) { location.href = link; return; }
+    if (!/^https?:\/\//i.test(link)) {
+      if (/^[a-z][a-z0-9+-]*:/i.test(link)) return;
+      link = 'https://' + link;
+    }
+    window.open(link, '_blank', 'noopener');
+  }
+
   var BANNER_INTERVAL_MS_ = 4000;
   function renderBannerSlider(list) {
     var el = document.getElementById('bannerSlider');
@@ -64,11 +76,16 @@ Views.home = function (container) {
       '<div class="banner-track" id="bannerTrack">' + list.map(function (b) {
         var clickable = !!b.link_url;
         return '<div class="banner-slide' + (clickable ? ' clickable' : '') + '" ' + (clickable ? 'data-link="' + UI.escapeHtml(b.link_url) + '"' : '') + '>' +
-          '<img src="' + b.image_url + '" alt="" loading="lazy"></div>';
+          UI.imgTag(b.image_url, 'alt=""') + '</div>';
       }).join('') + '</div>' +
       (list.length > 1 ? '<div class="banner-dots">' + list.map(function (_, i) { return '<span class="banner-dot' + (i === 0 ? ' active' : '') + '" data-i="' + i + '"></span>'; }).join('') + '</div>' : '') +
     '</div>';
     var track = document.getElementById('bannerTrack');
+    // รูปที่โหลดไม่ได้จริงๆ ตัดออกจากสไลด์ ไม่ปล่อยให้ลูกค้าเห็นกรอบว่าง
+    UI.wireImages(el, function (img) {
+      var i = Array.prototype.indexOf.call(track.children, img.parentNode);
+      if (i > -1) renderBannerSlider(list.filter(function (_, x) { return x !== i; }));
+    });
     function goTo(i) {
       bannerIndex = ((i % list.length) + list.length) % list.length;
       track.style.transform = 'translateX(-' + (bannerIndex * 100) + '%)';
@@ -80,7 +97,7 @@ Views.home = function (container) {
     }
     el.querySelectorAll('.banner-dot').forEach(function (dot) { dot.onclick = function () { goTo(Number(dot.dataset.i)); startAuto(); }; });
     el.querySelectorAll('.banner-slide.clickable').forEach(function (slide) {
-      slide.onclick = function () { window.open(slide.dataset.link, '_blank', 'noopener'); };
+      slide.onclick = function () { openLink_(slide.dataset.link); };
     });
     // ปัดซ้าย/ขวาเปลี่ยนสไลด์ได้บนมือถือ นอกเหนือจากรอสไลด์อัตโนมัติ
     var touchStartX = null;
@@ -104,13 +121,18 @@ Views.home = function (container) {
       var h = ANNOUNCE_SIZE_HEIGHT_[a.size] || ANNOUNCE_SIZE_HEIGHT_.medium;
       var clickable = !!a.link_url;
       return '<div class="announce-card' + (clickable ? ' clickable' : '') + '" ' + (clickable ? 'data-link="' + UI.escapeHtml(a.link_url) + '"' : '') + '>' +
-        (a.image_url ? '<img src="' + a.image_url + '" class="announce-img" style="height:' + h + 'px">' : '') +
+        (a.image_url ? UI.imgTag(a.image_url, 'alt="" class="announce-img" style="height:' + h + 'px"') : '') +
         (a.text ? '<div class="announce-text">' + UI.escapeHtml(a.text).replace(/\n/g, '<br>') + '</div>' : '') +
         (clickable ? '<div class="announce-link-hint">' + Icon('link', 11) + ' ดูเพิ่มเติม</div>' : '') +
       '</div>';
     }).join('');
+    UI.wireImages(el, function (img) {
+      var card = img.parentNode;
+      img.remove();
+      if (!card.querySelector('.announce-text')) card.remove(); // ประกาศที่มีแต่รูปและรูปเสีย
+    });
     el.querySelectorAll('.announce-card.clickable').forEach(function (card) {
-      card.onclick = function () { window.open(card.dataset.link, '_blank', 'noopener'); };
+      card.onclick = function () { openLink_(card.dataset.link); };
     });
   }
 

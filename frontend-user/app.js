@@ -38,6 +38,25 @@ var UI = (function () {
     if (p.length !== 3 || !p[0] || !p[1] || !p[2]) return '';
     return new Date(p[0], p[1] - 1, p[2]).toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short', year: '2-digit' });
   }
+  /**
+   * แท็ก <img> ที่ทนกับลิงก์รูป Google Drive: ลิงก์แบบเก่า (uc?export=view) ถูก Google บล็อกไม่ให้ฝังในหน้าเว็บแล้ว
+   * จึงแปลงเป็นลิงก์ lh3 และเตรียม thumbnail ไว้เป็นตัวสำรอง — ต้องเรียก wireImages(root) หลังใส่ลงหน้าเสมอ
+   */
+  function imgTag(url, attrs) {
+    var m = /drive\.google\.com\/uc\?(?:.*&)?id=([\w-]+)/.exec(url || '') || /lh3\.googleusercontent\.com\/d\/([\w-]+)/.exec(url || '');
+    return '<img src="' + escapeHtml(m ? 'https://lh3.googleusercontent.com/d/' + m[1] + '=s0' : url) + '"' +
+      (m ? ' data-alt-src="https://drive.google.com/thumbnail?id=' + m[1] + '&amp;sz=w1600"' : '') + ' ' + (attrs || '') + '>';
+  }
+  /** โหลดรูปหลักไม่ได้ → ลองลิงก์สำรอง, ไม่ได้อีก → onFail(img) */
+  function wireImages(root, onFail) {
+    root.querySelectorAll('img').forEach(function (img) {
+      img.addEventListener('error', function () {
+        var alt = img.getAttribute('data-alt-src');
+        if (alt) { img.removeAttribute('data-alt-src'); img.src = alt; }
+        else if (onFail) onFail(img);
+      });
+    });
+  }
   function fmtDateRange(from, to) { return from === to ? fmtDate(from) : fmtDate(from) + ' – ' + fmtDate(to); }
   function fmtTimeShort(iso) {
     if (!iso) return '';
@@ -58,7 +77,7 @@ var UI = (function () {
     backdrop.onclick = function (e) { if (e.target === backdrop) backdrop.remove(); };
     return backdrop;
   }
-  return { toast: toast, money: money, skeletonGrid: skeletonGrid, loading: loading, fmtTime: fmtTime, fmtTimeShort: fmtTimeShort, fmtDate: fmtDate, fmtDateRange: fmtDateRange, escapeHtml: escapeHtml, modal: modal, setHtml: setHtml };
+  return { toast: toast, imgTag: imgTag, wireImages: wireImages, money: money, skeletonGrid: skeletonGrid, loading: loading, fmtTime: fmtTime, fmtTimeShort: fmtTimeShort, fmtDate: fmtDate, fmtDateRange: fmtDateRange, escapeHtml: escapeHtml, modal: modal, setHtml: setHtml };
 })();
 
 var Views = {};
