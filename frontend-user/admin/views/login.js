@@ -27,7 +27,7 @@ Views.login = function (container) {
       }
       State.login(data.token, data.user);
       UI.toast('เข้าสู่ระบบสำเร็จ (' + data.user.role + ')', 'success');
-      location.hash = '#/orders';
+      location.replace(Router.homeHash()); // กลับไปหน้าที่เปิดค้างไว้ก่อน login
     }).catch(function (err) {
       UI.toast(err.message, 'error');
       btn.disabled = false; btn.textContent = 'เข้าสู่ระบบ';

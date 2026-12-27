@@ -294,6 +294,23 @@ function ensureViewScripts_(routeName) {
 var Router = (function () {
   var container, cleanupFn = null, renderToken_ = 0;
 
+  /**
+   * จำหน้าล่าสุดที่เปิดไว้ — เข้าหน้าแอดมินใหม่ (/admin ไม่มี #/...) หรือ login ใหม่หลัง session หมดอายุ
+   * จะกลับมาหน้าเดิม ไม่เด้งไปหน้าออเดอร์ทุกครั้ง
+   */
+  var LAST_ROUTE_KEY_ = 'ckdaily_admin_last_route';
+  function canOpen_(hash) {
+    var name = String(hash || '').split('/')[1];
+    return !!VIEW_SCRIPTS_[name] && name !== 'login' && (!PERM_FOR_ROUTE[name] || State.can(PERM_FOR_ROUTE[name]));
+  }
+  function rememberRoute_() { try { localStorage.setItem(LAST_ROUTE_KEY_, location.hash); } catch (e) {} }
+  /** หน้าที่ควรเปิด: หน้าล่าสุด (ถ้า role นี้ยังมีสิทธิ์) ไม่งั้นหน้าออเดอร์ */
+  function homeHash() {
+    var last = null;
+    try { last = localStorage.getItem(LAST_ROUTE_KEY_); } catch (e) {}
+    return canOpen_(last) ? last : '#/orders';
+  }
+
   function parseHash() {
     var hash = location.hash || '#/orders';
     var parts = hash.split('/').filter(Boolean);
@@ -327,8 +344,13 @@ var Router = (function () {
     if (cleanupFn) { try { cleanupFn(); } catch (e) {} cleanupFn = null; }
     var route = parseHash();
 
-    if (route.name !== 'login' && !State.isLoggedIn()) { location.hash = '#/login'; return; }
-    if (route.name === 'login' && State.isLoggedIn()) { location.hash = '#/orders'; return; }
+    // ใช้ replace เพื่อไม่ให้หน้า login ค้างในประวัติ (กดย้อนกลับแล้วจะเด้งไปมา)
+    if (route.name !== 'login' && !State.isLoggedIn()) {
+      if (VIEW_SCRIPTS_[route.name]) rememberRoute_(); // login เสร็จแล้วกลับมาหน้าที่ตั้งใจเปิด
+      location.replace('#/login');
+      return;
+    }
+    if (route.name === 'login' && State.isLoggedIn()) { location.replace(homeHash()); return; }
 
     var showChrome = route.name !== 'login';
     document.getElementById('sidebarWrap').style.display = showChrome ? '' : 'none';
@@ -341,6 +363,7 @@ var Router = (function () {
         renderSidebar(route.name);
         return;
       }
+      if (VIEW_SCRIPTS_[route.name]) rememberRoute_();
       renderSidebar(route.name);
       document.getElementById('pageTitle').textContent = PAGE_TITLES[route.name] || '';
       document.getElementById('storefrontLink').innerHTML = Icon('storefront', 19);
@@ -373,11 +396,11 @@ var Router = (function () {
       document.getElementById('sidebar').classList.remove('open');
       this.classList.remove('show');
     };
-    if (!location.hash) { location.hash = '#/orders'; return; } // hashchange จะยิง render() เอง กันเรนเดอร์ซ้ำสองครั้ง
+    if (!location.hash) { location.replace(State.isLoggedIn() ? homeHash() : '#/login'); return; } // hashchange จะยิง render() เอง กันเรนเดอร์ซ้ำสองครั้ง
     render();
   }
 
-  return { start: start, render: render };
+  return { start: start, render: render, homeHash: homeHash };
 })();
 
 Views.notFound = function (container) { container.innerHTML = '<div class="empty-state">ไม่พบหน้านี้</div>'; };
